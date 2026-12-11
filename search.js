@@ -1,6 +1,7 @@
 'use strict';
 
 const perfumeSearch = (() => {
+  const mainAccordCount = 3;
   const lookalikes = {а:'a',в:'b',с:'c',е:'e',к:'k',м:'m',н:'h',о:'o',р:'p',т:'t',у:'y',х:'x'};
 
   // Spoken names often follow French, Italian or English pronunciation.
@@ -169,7 +170,7 @@ const perfumeSearch = (() => {
     if (row.alias) code.push(field(row.alias,'alias'));
     const ownNames = names.map(value=>field(value,'name'));
     const association = row.images.map(value=>field(value,'association'));
-    const accord = (row.profile?.accords || []).map(a=>field(a.name,'accord'));
+    const accord = (row.profile?.accords || []).slice(0,mainAccordCount).map(a=>field(a.name,'accord'));
     const prototype = row.match ? prototypeFields(row.match) : [];
     const all = [...code,...ownNames,...prototype,...association,...accord];
     if (row.title && !names.includes(row.title)) all.push(field(row.title,'rawTitle'));
@@ -347,5 +348,5 @@ const perfumeSearch = (() => {
     }
     node.append(text.slice(previous));
   }
-  return {index,request,match,paint};
+  return {index,request,match,paint,mainAccordCount};
 })();

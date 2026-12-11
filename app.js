@@ -40,70 +40,6 @@ function catalogNames(r) {
   const russian = unique.find(s=>/[а-яё]/i.test(s));
   return russian ? [russian,...unique.filter(s=>s!==russian)] : unique;
 }
-// Swatches from https://www.fragrantica.ru/accords-search/
-const accordColors = {
-  "Каннабис": "#448a33",
-  "акватический": "#63cce2",
-  "альдегидный": "#d8e9f6",
-  "амбровый": "#bc4d10",
-  "бальзамический": "#ad8359",
-  "белые цветы": "#edf2fb",
-  "ванильный": "#fffec0",
-  "вишневый": "#ce1d33",
-  "водочный": "#f3faf8",
-  "древесный": "#774414",
-  "дымный": "#827487",
-  "желтые цветы": "#ffdc10",
-  "животный": "#8e4b13",
-  "зеленый": "#0e8c1d",
-  "землистый": "#544838",
-  "игристый": "#fbf6b5",
-  "ирис": "#b7a7d7",
-  "какао": "#9a3a0d",
-  "камфорный": "#5d6e27",
-  "карамельный": "#dda356",
-  "кислый": "#c0e741",
-  "кожаный": "#78483a",
-  "кокосовый": "#f1e8d4",
-  "коричный": "#d2691e",
-  "кофейный": "#503b1d",
-  "лаванда": "#9b7db8",
-  "лактонный": "#fbf9f2",
-  "медовый": "#faa907",
-  "металлический": "#97b0b7",
-  "миндальный": "#f1e3c5",
-  "минеральный": "#71bbbf",
-  "морской": "#0e529b",
-  "мускусный": "#e7d8ea",
-  "мшистый": "#5b6b32",
-  "мыльный": "#e3f6fc",
-  "мягкий пряный": "#e27752",
-  "озоновый": "#c9fdfb",
-  "ореховый": "#b4955f",
-  "пачулиевый": "#63652e",
-  "пудровый": "#eeddcc",
-  "розовый": "#fe016b",
-  "ромовый": "#ac2005",
-  "свежий": "#9be5ed",
-  "свежий пряный": "#83c928",
-  "сладкий": "#ee363b",
-  "соленый": "#e9fff9",
-  "съедобный": "#e3c882",
-  "табачный": "#ad7727",
-  "теплый пряный": "#cc3300",
-  "терпеновый": "#d89f00",
-  "травяной": "#6ca47f",
-  "тропический": "#f6af09",
-  "тубероза": "#ebfaf3",
-  "удовый": "#544136",
-  "фиалковый": "#9c1dff",
-  "фруктовый": "#fc4b29",
-  "фужерный": "#37a089",
-  "хвойный": "#1b422f",
-  "цветочный": "#ff5f8d",
-  "цитрусовый": "#f9ff52",
-  "шоколад": "#603000"
-};
 function accordList(accords,hits) {
   const list = element('ul','accords');
   for (const {name,width} of accords) {
@@ -111,7 +47,6 @@ function accordList(accords,hits) {
     const track = element('div','track');
     const fill = element('div','bar');
     fill.style.width = width + '%';
-    if (accordColors[name]) fill.style.backgroundColor = accordColors[name];
     track.setAttribute('role','img');
     track.setAttribute('aria-label','Относительная ширина полосы ' + Math.round(width) + ' из 100');
     track.append(fill);
@@ -185,11 +120,11 @@ function profileCard(r,hits) {
   const head = element('div','profile-head');
   head.append(element('h3','',accords.length ? 'Основные аккорды оригинала' : 'Профиль оригинала'),link('Fragrantica',p.url,'source'));
   panel.append(head);
-  if (accords.length) panel.append(accordList(accords.slice(0,3),hits));
-  if (accords.length>3) {
+  const limit = perfumeSearch.mainAccordCount;
+  if (accords.length) panel.append(accordList(accords.slice(0,limit),hits));
+  if (accords.length>limit) {
     const more = element('details','more');
-    more.append(element('summary','','Все аккорды (' + accords.length + ')'),accordList(accords.slice(3),hits));
-    more.open = accords.slice(3).some(a=>hits?.has(a.name));
+    more.append(element('summary','','Все аккорды (' + accords.length + ')'),accordList(accords.slice(limit)));
     panel.append(more);
   }
   const related = recommendations(r);
