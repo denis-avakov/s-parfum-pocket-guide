@@ -56,19 +56,53 @@ function accordList(accords) {
   }
   return list;
 }
+function fragranceId(url) {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol !== 'https:' || !['fragrantica.ru','www.fragrantica.ru'].includes(parsed.hostname)) return '';
+    return parsed.pathname.match(/^\/perfume\/.+-(\d+)\.html$/i)?.[1] || '';
+  } catch {
+    return '';
+  }
+}
+function recommendations(r) {
+  const p = r.profile;
+  const items = p.recommendations ?? (p.similarCodes || []).map(code=>{
+    const target = byCode.get(code);
+    return {code, url:target?.profile?.url, name:target?.match || target?.displayNames[0]};
+  });
+  const section = element('section','related');
+  const list = element('ul','related-list');
+  const seenIds = new Set([fragranceId(p.url)]);
+  const seenCodes = new Set([r.code]);
+  for (const item of items) {
+    const target = byCode.get(item.code);
+    const id = fragranceId(item.url || target?.profile?.url);
+    if (!item.name || (!target && !id) || (id && seenIds.has(id)) || (target && seenCodes.has(target.code))) continue;
+    if (id) seenIds.add(id);
+    if (target) seenCodes.add(target.code);
+    const control = target ? element('button','jump') : link('',item.url,'jump');
+    const label = item.brand ? item.brand + ' · ' + item.name : item.name;
+    const destination = target ? 'Есть в каталоге · ' + target.code : 'Открыть на Fragrantica ↗';
+    control.append(element('span','jump-title',label),element('span','jump-destination',destination));
+    if (target) {
+      control.type = 'button';
+      control.dataset.to = target.code;
+      control.addEventListener('click',()=>openCard(target,r.code));
+    }
+    const entry = element('li','');
+    entry.append(control);
+    list.append(entry);
+    if (list.childElementCount===3) break;
+  }
+  if (!list.childElementCount) return null;
+  section.append(element('h3','','Похожие ароматы'),list);
+  return section;
+}
 function profileCard(r) {
   const p = r.profile;
   if (!p || !p.url) return null;
   const accords = (p.accords || []).filter(a=>a.name && Number.isFinite(a.width) && a.width>=0 && a.width<=100);
-  const seen = new Set([r.code]);
-  const related = [];
-  for (const code of p.similarCodes || []) {
-    const target = byCode.get(code);
-    if (!target || seen.has(code)) continue;
-    seen.add(code);
-    related.push(target);
-    if (related.length === 3) break;
-  }
   const panel = element('section','profile');
   const head = element('div','profile-head');
   head.append(element('h3','',accords.length ? 'Основные аккорды оригинала' : 'Профиль оригинала'),link('Fragrantica',p.url,'source'));
@@ -81,20 +115,8 @@ function profileCard(r) {
     more.open = accords.slice(3).some(a=>terms.some(t=>fold(a.name).includes(t)));
     panel.append(more);
   }
-  if (related.length) {
-    const group = element('div','related');
-    group.append(element('h3','','Похожие в каталоге'));
-    const list = element('div','related-list');
-    for (const target of related) {
-      const jump = element('button','jump',target.code + ' · ' + target.displayNames[0]);
-      jump.type = 'button';
-      jump.dataset.to = target.code;
-      jump.addEventListener('click',()=>openCard(target,r.code));
-      list.append(jump);
-    }
-    group.append(list);
-    panel.append(group);
-  }
+  const related = recommendations(r);
+  if (related) panel.append(related);
   return panel;
 }
 function detailMode(on) {
@@ -176,7 +198,7 @@ query.addEventListener('keydown', event => { if (event.key === 'Enter') query.bl
 clear.addEventListener('click', () => { query.value=''; render(); query.focus(); window.scrollTo(0,0); });
 async function load() {
   try {
-    const response = await fetch('./catalog.json?v=2');
+    const response = await fetch('./catalog.json?v=3');
     if (!response.ok) throw Error('catalog');
     const rows = await response.json();
     catalog = rows.map(r => {
