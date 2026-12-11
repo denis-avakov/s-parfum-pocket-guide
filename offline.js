@@ -1,8 +1,6 @@
 'use strict';
 (() => {
   const status = document.getElementById('offline-status');
-  const browserLink = document.getElementById('offline-browser');
-  const installButton = document.getElementById('offline-install');
   const telegram = window.parent !== window || /tgWebApp(?:Platform|Data|Version)=/.test(location.hash) ||
     Boolean(window.TelegramWebviewProxy || window.external?.notify || window.Telegram?.WebApp);
   if (telegram) {
@@ -11,26 +9,6 @@
     sdk.onload = () => { window.Telegram?.WebApp?.ready(); window.Telegram?.WebApp?.expand(); };
     document.head.append(sdk);
   }
-  browserLink.addEventListener('click', event => {
-    if (window.Telegram?.WebApp?.openLink) {
-      event.preventDefault();
-      window.Telegram.WebApp.openLink(browserLink.href);
-    }
-  });
-
-  let promptEvent;
-  window.addEventListener('beforeinstallprompt', event => {
-    event.preventDefault();
-    promptEvent = event;
-    installButton.hidden = false;
-  });
-  installButton.addEventListener('click', async () => {
-    const pending = promptEvent;
-    promptEvent = null;
-    installButton.hidden = true;
-    if (pending) await pending.prompt();
-  });
-  window.addEventListener('appinstalled', () => { installButton.hidden = true; promptEvent = null; });
   const unavailable = () => {
     status.textContent = telegram ? 'Для работы без сети откройте веб-версию в браузере.' :
       'Сохранить каталог не удалось. Откройте веб-версию с интернетом ещё раз.';

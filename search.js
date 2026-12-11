@@ -348,5 +348,5 @@ const perfumeSearch = (() => {
     }
     node.append(text.slice(previous));
   }
-  return {index,request,match,paint,mainAccordCount};
+  return {index,request,match,paint,mainAccordCount,brandReadings,distance};
 })();

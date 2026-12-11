@@ -133,6 +133,7 @@ function profileCard(r,hits) {
 }
 function detailMode(on) {
   search.hidden = on;
+  discover.hidden = on || !showingOriginals;
   back.hidden = !on;
   empty.hidden = true;
 }
@@ -306,19 +307,182 @@ function describeResults(term,count) {
   else if (onlyFavorites) empty.textContent = 'В избранном совпадений нет. Нажмите «Избранное», чтобы искать во всём каталоге.';
   else empty.textContent = 'Совпадений нет. Попробуйте часть артикула или одно слово.';
 }
+const catalogMode = document.querySelector('#catalog-mode');
+const similarMode = document.querySelector('#similar-mode');
+const discover = document.querySelector('#discover');
+const discoveryStatus = document.querySelector('#discovery-status');
+const originals = document.querySelector('#originals');
+const suggestions = document.querySelector('#suggestions');
+const catalogPlaceholder = query.placeholder;
+let mode = 'auto';
+let showingOriginals = false;
+let requestNumber = 0;
+let searchTimer;
+
+const matchLabels = {
+  vote: 'По голосам на Fragrantica',
+  reverse: 'С этим ароматом сравнивали на Fragrantica',
+  profile: 'По сходству аккордов и нот'
+};
+const genders = {w:'женский', m:'мужской', u:'унисекс'};
+
+function showSuggestions(original) {
+  suggestions.replaceChildren();
+  const matches = original.matches.filter(([code])=>byCode.has(code));
+  if (!matches.length) {
+    suggestions.append(element('p','no-match','В каталоге нет достаточно близких ароматов. Попробуйте другую версию.'));
+    return;
+  }
+  const exact = matches[0][1] === 'exact';
+  suggestions.append(element('h3','',exact ? 'В нашем каталоге' : 'Похожие в нашем каталоге'));
+  for (const [code,reason] of matches) {
+    const target = byCode.get(code);
+    const button = element('button','jump');
+    button.type = 'button';
+    button.dataset.to = code;
+    button.append(element('span','jump-title',code + ' · ' + target.heading));
+    if (!exact) button.append(element('span','jump-destination',matchLabels[reason]));
+    button.addEventListener('click',()=>openCard(target,button));
+    suggestions.append(button);
+  }
+}
+
+function choice(original, selected) {
+  const button = element('button','original-choice');
+  button.type = 'button';
+  button.dataset.id = original.id;
+  button.setAttribute('aria-pressed',String(selected));
+  const subtitle = [original.brand,original.year,genders[original.gender]].filter(Boolean).join(' · ');
+  button.append(element('span','original-name',original.name),element('span','original-meta',subtitle));
+  return button;
+}
+
+function showOriginals(items, term, limit, selectedId) {
+  const selected = items.find(item=>item.id===selectedId) || items[0];
+  originals.replaceChildren();
+  suggestions.replaceChildren();
+  if (!selected) {
+    discoveryStatus.textContent = 'Оригинал не найден. Попробуйте указать бренд или часть названия.';
+    return;
+  }
+  discoveryStatus.textContent = mode==='auto' ? 'В каталоге совпадений нет. Подбор по оригиналу' : 'Оригинал';
+  const mainChoice = choice(selected,true);
+  originals.append(mainChoice);
+  showSuggestions(selected);
+  if (items.length===1) {
+    mainChoice.disabled = true;
+    return;
+  }
+  const alternatives = element('details','alternatives');
+  const summary = element('summary','','Выбрать другой аромат');
+  const list = element('div','original-list');
+  alternatives.append(summary,list);
+  originals.append(alternatives);
+  mainChoice.addEventListener('click',()=>{ alternatives.open = !alternatives.open; });
+  for (const item of items.slice(0,limit)) {
+    if (item===selected) continue;
+    const option = choice(item,false);
+    option.addEventListener('click',()=>{
+      showOriginals(items,term,limit,item.id);
+      originals.firstChild.focus({preventScroll:true});
+      window.scrollTo(0,0);
+    });
+    list.append(option);
+  }
+  if (items.length>limit) {
+    const more = element('button','load-more','Показать ещё');
+    more.type = 'button';
+    more.addEventListener('click',async()=>{
+      more.disabled = true;
+      const number = requestNumber;
+      try {
+        const next = await perfumeDiscovery.find(term.value,limit+21,term.scope);
+        if (number!==requestNumber || !more.isConnected) return;
+        showOriginals(next,term,limit+20,selected.id);
+        const details = originals.querySelector('details');
+        if (details) details.open = true;
+        originals.querySelectorAll('.original-list button')[limit-1]?.focus();
+      } catch {
+        more.textContent = 'Повторить загрузку';
+        more.disabled = false;
+      }
+    });
+    list.append(more);
+  }
+}
+
+function searchOriginals(term) {
+  originals.replaceChildren();
+  suggestions.replaceChildren();
+  if (!term.value) {
+    discoveryStatus.textContent = 'Введите название оригинала, например «Prada Paradoxe» или «Кирке».';
+    return;
+  }
+  const number = requestNumber;
+  discoveryStatus.textContent = 'Ищем оригинал…';
+  searchTimer = setTimeout(async()=>{
+    try {
+      const results = await perfumeDiscovery.find(term.value,9,term.scope);
+      if (number===requestNumber) showOriginals(results,term,8);
+    } catch {
+      if (number!==requestNumber) return;
+      discoveryStatus.textContent = 'Справочник не загрузился. ';
+      const retry = element('button','','Повторить');
+      retry.type = 'button';
+      retry.addEventListener('click',render);
+      discoveryStatus.append(retry);
+    }
+  },120);
+}
+
+function changeMode(next) {
+  const term = perfumeSearch.request(query.value);
+  if (next==='similar' && ['accord','association','code'].includes(term.scope)) query.value = '';
+  mode = next;
+  onlyFavorites = false;
+  favoriteFilter.setAttribute('aria-pressed','false');
+  render();
+  window.scrollTo(0,0);
+  if (!query.value) query.focus();
+}
+catalogMode.addEventListener('click',()=>changeMode('catalog'));
+similarMode.addEventListener('click',()=>changeMode('similar'));
+
 function render() {
   const term = perfumeSearch.request(query.value);
-  const results = matchingRows(term);
-  cards.replaceChildren(...results.map(({r,hits})=>card(r,hits)));
+  clearTimeout(searchTimer);
+  requestNumber++;
+  const results = mode==='similar' ? [] : matchingRows(term);
+  const auto = mode==='auto' && !onlyFavorites && ['','brand','name'].includes(term.scope) &&
+    !results.length && term.value.length>=3 &&
+    !/^[a-zа-я]{1,2}\d+[mwu]?$/iu.test(term.code);
+  showingOriginals = mode==='similar' || auto;
+  similarMode.setAttribute('aria-pressed',String(showingOriginals));
+  catalogMode.setAttribute('aria-pressed',String(!showingOriginals));
+  discover.hidden = !showingOriginals;
+  counter.parentElement.hidden = showingOriginals;
+  query.placeholder = showingOriginals ? 'Бренд или название оригинала' : catalogPlaceholder;
   clear.hidden = !query.value;
+  if (showingOriginals) {
+    cards.replaceChildren();
+    empty.hidden = true;
+    // The full reference can contain words that double as local selectors.
+    searchOriginals(['','brand','name'].includes(term.scope) ? term : {value:query.value.trim(),scope:''});
+    return;
+  }
+  cards.replaceChildren(...results.map(({r,hits})=>card(r,hits)));
   describeResults(term,results.length);
 }
-query.addEventListener('input', () => { render(); window.scrollTo(0,0); });
+query.addEventListener('input', () => {
+  if (mode==='catalog') mode = 'auto';
+  render();
+  window.scrollTo(0,0);
+});
 query.addEventListener('keydown', event => { if (event.key === 'Enter') query.blur(); });
 clear.addEventListener('click', () => { query.value=''; render(); query.focus(); window.scrollTo(0,0); });
 async function load() {
   try {
-    const response = await fetch('./catalog.json?v=6');
+    const response = await fetch('./catalog.json?v=8');
     if (!response.ok) throw Error('catalog');
     const rows = await response.json();
     catalog = rows.map(r => {
