@@ -88,11 +88,11 @@ const perfumeSearch = (() => {
 
   // Keep the original offsets so that an accent or punctuation in a name
   // doesn't move the highlight one character away from its match.
-  function field(text, kind) {
+  function field(text, kind, start = 0, end = text.length) {
     let value = '';
     const starts = [], ends = [];
-    let offset = 0;
-    for (const original of text) {
+    let offset = start;
+    for (const original of text.slice(start,end)) {
       let letter = original.toLowerCase().replace('ё','е');
       if (/\p{Script=Latin}/u.test(letter)) letter = letter.normalize('NFD').replace(/\p{M}/gu,'');
       if (/\p{M}/u.test(letter)) {
@@ -117,15 +117,20 @@ const perfumeSearch = (() => {
   function compact(value) {
     return value.replace(/[авсекмнортух]/g,letter=>lookalikes[letter]).replaceAll(' ','');
   }
-  function readingField(text) {
+  function prototypeFields(text, scope) {
     const brandStart = text.lastIndexOf('\n') + 1;
     const [brand, title] = text.slice(brandStart).split(' — ');
-    if (!title || !brandReadings[brand]) return null;
-    const names = perfumeReadings[title] || [];
+    if (!title) return scope ? [] : [field(text,'prototype')];
     const brandEnd = brandStart + brand.length;
     const titleStart = brandEnd + 3;
     const noteStart = text.search(/ \((?:по данным|по отзыву|источники|сравнение)/iu);
     const titleEnd = noteStart < 0 ? text.length : noteStart;
+    const literal = scope === 'brand' ? field(text,'prototype',brandStart,brandEnd)
+      : scope === 'name' ? field(text,'prototype',titleStart,titleEnd) : field(text,'prototype');
+    const normalize = name=>field(name,'reading').value;
+    const brands = scope === 'name' ? [] : (brandReadings[brand] || []).map(normalize);
+    const titles = scope === 'brand' ? [] : (perfumeReadings[title] || []).map(normalize);
+    if (!brands.length && !titles.length) return [literal];
     const aliases = new Map();
     const starts = [], ends = [];
     // Each reading points back to the corresponding part of the actual
@@ -142,9 +147,6 @@ const perfumeSearch = (() => {
         ends.push(i<brandLength ? brandEnd : titleEnd);
       }
     }
-    const normalize = name=>field(name,'reading').value;
-    const brands = brandReadings[brand].map(normalize);
-    const titles = names.map(normalize);
     for (const name of brands) {
       add(name,name.length);
       const joined = name.replaceAll(' ','');
@@ -160,25 +162,58 @@ const perfumeSearch = (() => {
     }
     const value = [...aliases.keys()].join(' ');
     const words = [...value.matchAll(/\S+/g)].map(m=>({value:m[0],start:m.index}));
-    return {text,kind:'reading',value,starts,ends,words,aliases,comparison:brandStart>0};
+    return [literal,{text,kind:'reading',value,starts,ends,words,aliases,comparison:brandStart>0}];
   }
   function index(row, names) {
-    const fields = [field(row.code,'code')];
-    if (row.alias) fields.push(field(row.alias,'alias'));
-    for (const value of names) fields.push(field(value,'name'));
-    if (row.match) {
-      fields.push(field(row.match,'prototype'));
-      const reading = readingField(row.match);
-      if (reading) fields.push(reading);
+    const code = [field(row.code,'code')];
+    if (row.alias) code.push(field(row.alias,'alias'));
+    const ownNames = names.map(value=>field(value,'name'));
+    const association = row.images.map(value=>field(value,'association'));
+    const accord = (row.profile?.accords || []).map(a=>field(a.name,'accord'));
+    const prototype = row.match ? prototypeFields(row.match) : [];
+    const all = [...code,...ownNames,...prototype,...association,...accord];
+    if (row.title && !names.includes(row.title)) all.push(field(row.title,'rawTitle'));
+    const brand = row.match ? prototypeFields(row.match,'brand') : [];
+    const name = row.match ? ownNames.concat(prototypeFields(row.match,'name')) : ownNames;
+    return {all,code,name,brand,association,accord};
+  }
+  // Recognize a qualifier only as a separate word at either edge of a
+  // non-empty query. "акк" is enough; "аква" and "аккордеон" remain literal.
+  const scopes = [
+    {key:'accord',label:'Аккорды',forms:['аккорды','аккордам','аккордах','аккорде','аккорду','аккордов']},
+    {key:'association',label:'Ассоциации',forms:['ассоциации','ассоциация','ассоциациям','ассоциациях','ассоциацию']},
+    {key:'code',label:'Артикул',forms:['артикул','артикулы','артикулу','артикула','артикуле','код']},
+    {key:'brand',label:'Бренд',forms:['бренд','бренда','бренду','бренды','бренде']},
+    {key:'name',label:'Название',forms:['название','названия','названию','названии']}
+  ];
+  function qualifier(tokens) {
+    if (tokens.length < 2) return null;
+    const preposition = word => word === 'в' || word === 'по';
+    const first = preposition(tokens[0]) ? 1 : 0;
+    const last = tokens.length-1;
+    for (const pos of [first,last]) {
+      const word = tokens[pos];
+      if (word.length < 3 && word !== 'ак') continue;
+      const scope = scopes.find(s=>s.forms.some(form=>form.startsWith(word)));
+      if (!scope) continue;
+      const rest = pos === first ? tokens.slice(pos+1)
+        : tokens.slice(0,preposition(tokens[pos-1]) ? pos-1 : pos);
+      // “Вишнёвый код” is a real product name. Treat the short “код” and
+      // “арт” as filters only alongside a plausible SKU or its prefix.
+      if (word === 'код' || word === 'арт') {
+        const code = compact(rest.join(' '));
+        if (!/^(?:bm)?(?:[a-zа-я]|sp|kids|vit)?\d*[mwu]?$/u.test(code)) continue;
+      }
+      if (rest.length) return {scope,tokens:rest};
     }
-    for (const value of row.images) fields.push(field(value,'association'));
-    for (const {name} of row.profile?.accords || []) fields.push(field(name,'accord'));
-    if (row.title && !names.includes(row.title)) fields.push(field(row.title,'rawTitle'));
-    return fields;
+    return null;
   }
   function request(raw) {
-    const value = field(raw,'query').value;
-    return {value,tokens:value.split(' ').filter(Boolean),code:compact(value),
+    const words = field(raw,'query').value.split(' ').filter(Boolean);
+    const filter = qualifier(words);
+    const tokens = filter?.tokens || words;
+    const value = tokens.join(' ');
+    return {value,tokens,code:compact(value),scope:filter?.scope.key || '',scopeLabel:filter?.scope.label || '',
       reading:/[а-я]{2}/u.test(value) ? value.replaceAll(' ','') : ''};
   }
   // Optimal string alignment distance includes an adjacent letter swap.
@@ -229,8 +264,9 @@ const perfumeSearch = (() => {
     }
     return {cost,matches};
   }
-  function match(fields,q) {
+  function match(indexed,q) {
     if (!q.value) return {rank:0,hits:null};
+    const fields = indexed[q.scope || 'all'];
     const hits=new Map(), found=new Set();
     let rank=5;
     let codeHit=false;

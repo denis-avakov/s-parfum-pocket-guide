@@ -6,6 +6,13 @@ const cards = document.querySelector('#cards');
 const empty = document.querySelector('#empty');
 const back = document.querySelector('.back');
 const search = document.querySelector('.search');
+const favoriteFilter = document.querySelector('#favorites');
+const favoriteCount = document.querySelector('#favorite-count');
+const heart = document.querySelector('#heart').content;
+const storageNote = document.querySelector('#storage-note');
+const favoritePrefix = 's-parfum:favorite:';
+const favorites = new Set();
+let onlyFavorites = false;
 let catalog = [];
 let byCode = new Map();
 let activeCode = '';
@@ -33,6 +40,70 @@ function catalogNames(r) {
   const russian = unique.find(s=>/[а-яё]/i.test(s));
   return russian ? [russian,...unique.filter(s=>s!==russian)] : unique;
 }
+// Swatches from https://www.fragrantica.ru/accords-search/
+const accordColors = {
+  "Каннабис": "#448a33",
+  "акватический": "#63cce2",
+  "альдегидный": "#d8e9f6",
+  "амбровый": "#bc4d10",
+  "бальзамический": "#ad8359",
+  "белые цветы": "#edf2fb",
+  "ванильный": "#fffec0",
+  "вишневый": "#ce1d33",
+  "водочный": "#f3faf8",
+  "древесный": "#774414",
+  "дымный": "#827487",
+  "желтые цветы": "#ffdc10",
+  "животный": "#8e4b13",
+  "зеленый": "#0e8c1d",
+  "землистый": "#544838",
+  "игристый": "#fbf6b5",
+  "ирис": "#b7a7d7",
+  "какао": "#9a3a0d",
+  "камфорный": "#5d6e27",
+  "карамельный": "#dda356",
+  "кислый": "#c0e741",
+  "кожаный": "#78483a",
+  "кокосовый": "#f1e8d4",
+  "коричный": "#d2691e",
+  "кофейный": "#503b1d",
+  "лаванда": "#9b7db8",
+  "лактонный": "#fbf9f2",
+  "медовый": "#faa907",
+  "металлический": "#97b0b7",
+  "миндальный": "#f1e3c5",
+  "минеральный": "#71bbbf",
+  "морской": "#0e529b",
+  "мускусный": "#e7d8ea",
+  "мшистый": "#5b6b32",
+  "мыльный": "#e3f6fc",
+  "мягкий пряный": "#e27752",
+  "озоновый": "#c9fdfb",
+  "ореховый": "#b4955f",
+  "пачулиевый": "#63652e",
+  "пудровый": "#eeddcc",
+  "розовый": "#fe016b",
+  "ромовый": "#ac2005",
+  "свежий": "#9be5ed",
+  "свежий пряный": "#83c928",
+  "сладкий": "#ee363b",
+  "соленый": "#e9fff9",
+  "съедобный": "#e3c882",
+  "табачный": "#ad7727",
+  "теплый пряный": "#cc3300",
+  "терпеновый": "#d89f00",
+  "травяной": "#6ca47f",
+  "тропический": "#f6af09",
+  "тубероза": "#ebfaf3",
+  "удовый": "#544136",
+  "фиалковый": "#9c1dff",
+  "фруктовый": "#fc4b29",
+  "фужерный": "#37a089",
+  "хвойный": "#1b422f",
+  "цветочный": "#ff5f8d",
+  "цитрусовый": "#f9ff52",
+  "шоколад": "#603000"
+};
 function accordList(accords,hits) {
   const list = element('ul','accords');
   for (const {name,width} of accords) {
@@ -40,6 +111,7 @@ function accordList(accords,hits) {
     const track = element('div','track');
     const fill = element('div','bar');
     fill.style.width = width + '%';
+    if (accordColors[name]) fill.style.backgroundColor = accordColors[name];
     track.setAttribute('role','img');
     track.setAttribute('aria-label','Относительная ширина полосы ' + Math.round(width) + ' из 100');
     track.append(fill);
@@ -153,7 +225,8 @@ function restoreResults() {
   detailMode(false);
   cards.replaceChildren(resultCards);
   resultCards = null;
-  returnFocus?.focus({preventScroll:true});
+  syncFavorites();
+  (returnFocus?.isConnected ? returnFocus : favoriteFilter).focus({preventScroll:true});
   window.scrollTo(0,savedScroll);
 }
 back.addEventListener('click',()=>history.state?.catalogDetail ? history.back() : restoreResults());
@@ -161,6 +234,71 @@ window.addEventListener('popstate',event=>{
   const target = byCode.get(event.state?.catalogDetail);
   if (target) openCard(target,null,true);
   else restoreResults();
+});
+function readFavorites() {
+  try {
+    const saved = catalog.filter(row=>localStorage.getItem(favoritePrefix + row.code)==='1');
+    favorites.clear();
+    for (const row of saved) favorites.add(row.code);
+  } catch {
+    storageNote.hidden = false;
+  }
+}
+function setHeart(button,code) {
+  const saved = favorites.has(code);
+  button.setAttribute('aria-pressed',String(saved));
+  button.setAttribute('aria-label',(saved ? 'Убрать из избранного' : 'Добавить в избранное') + ' · ' + code);
+}
+function syncFavorites() {
+  favoriteCount.textContent = favorites.size;
+  if (onlyFavorites && !activeCode) {
+    const term = perfumeSearch.request(query.value);
+    const results = matchingRows(term);
+    const previous = new Map([...cards.children].map(box=>[box.dataset.code,box]));
+    cards.replaceChildren(...results.map(({r,hits})=>previous.get(r.code) || card(r,hits)));
+    describeResults(term,results.length);
+  }
+  for (const box of cards.children) setHeart(box.querySelector('.favorite'),box.dataset.code);
+}
+function favoriteButton(code) {
+  const button = element('button','favorite');
+  button.type = 'button';
+  button.append(heart.cloneNode(true));
+  setHeart(button,code);
+  button.addEventListener('click',()=>{
+    const removing = favorites.has(code);
+    if (removing) favorites.delete(code);
+    else favorites.add(code);
+    try {
+      if (removing) localStorage.removeItem(favoritePrefix + code);
+      else localStorage.setItem(favoritePrefix + code,'1');
+    } catch {
+      storageNote.hidden = false;
+    }
+    favoriteCount.textContent = favorites.size;
+    setHeart(button,code);
+    if (onlyFavorites && !activeCode) {
+      const current = button.closest('.card');
+      const next = current.nextElementSibling || current.previousElementSibling;
+      current.remove();
+      describeResults(perfumeSearch.request(query.value),cards.childElementCount);
+      (next?.querySelector('.favorite') || favoriteFilter).focus({preventScroll:true});
+    }
+  });
+  return button;
+}
+window.addEventListener('storage',event=>{
+  if (event.key===null || event.key.startsWith(favoritePrefix)) {
+    readFavorites();
+    syncFavorites();
+  }
+});
+favoriteFilter.prepend(heart.cloneNode(true));
+favoriteFilter.addEventListener('click',()=>{
+  onlyFavorites = !onlyFavorites;
+  favoriteFilter.setAttribute('aria-pressed',String(onlyFavorites));
+  render();
+  window.scrollTo(0,0);
 });
 function card(r,hits) {
   const box = element('article', 'card');
@@ -192,7 +330,7 @@ function card(r,hits) {
       titleGroup.append(alternate);
     }
   }
-  top.append(product, titleGroup);
+  top.append(product, titleGroup, favoriteButton(r.code));
   const notes = element('p','notes');
   r.images.forEach((v,i) => {
     if (i) notes.append(element('span','sep','·'));
@@ -215,25 +353,37 @@ function card(r,hits) {
   if (profile) box.append(profile);
   return box;
 }
-function render() {
-  const term = perfumeSearch.request(query.value);
+function matchingRows(term) {
   const results = [];
   for (const r of catalog) {
+    if (onlyFavorites && !favorites.has(r.code)) continue;
     const result=perfumeSearch.match(r.searchFields,term);
     if (result) results.push({r,...result});
   }
-  results.sort((a,b)=>a.rank-b.rank);
+  return results.sort((a,b)=>a.rank-b.rank);
+}
+function describeResults(term,count) {
+  const total = onlyFavorites ? favorites.size : catalog.length;
+  const label = term.scopeLabel || (term.value ? 'Найдено' : onlyFavorites ? 'В избранном' : 'Все ароматы');
+  counter.textContent = label + ' · ' + (term.value ? count + ' из ' + total : total);
+  empty.hidden = count!==0;
+  if (onlyFavorites && !total) empty.textContent = 'Здесь появятся ароматы, которые вы отметите сердечком. Нажмите «Избранное», чтобы вернуться ко всем ароматам.';
+  else if (onlyFavorites) empty.textContent = 'В избранном совпадений нет. Нажмите «Избранное», чтобы искать во всём каталоге.';
+  else empty.textContent = 'Совпадений нет. Попробуйте часть артикула или одно слово.';
+}
+function render() {
+  const term = perfumeSearch.request(query.value);
+  const results = matchingRows(term);
   cards.replaceChildren(...results.map(({r,hits})=>card(r,hits)));
   clear.hidden = !query.value;
-  counter.textContent = term.value ? 'Найдено ' + results.length + ' из ' + catalog.length : 'Ароматов в каталоге · ' + catalog.length;
-  empty.hidden = results.length !== 0;
+  describeResults(term,results.length);
 }
 query.addEventListener('input', () => { render(); window.scrollTo(0,0); });
 query.addEventListener('keydown', event => { if (event.key === 'Enter') query.blur(); });
 clear.addEventListener('click', () => { query.value=''; render(); query.focus(); window.scrollTo(0,0); });
 async function load() {
   try {
-    const response = await fetch('./catalog.json?v=3');
+    const response = await fetch('./catalog.json?v=6');
     if (!response.ok) throw Error('catalog');
     const rows = await response.json();
     catalog = rows.map(r => {
@@ -242,6 +392,9 @@ async function load() {
       return {...r,displayNames,heading,searchFields:perfumeSearch.index(r,displayNames)};
     });
     byCode = new Map(catalog.map(r=>[r.code,r]));
+    readFavorites();
+    favoriteCount.textContent = favorites.size;
+    favoriteFilter.disabled = false;
     render();
   } catch {
     counter.textContent = 'Каталог не загрузился. ';
