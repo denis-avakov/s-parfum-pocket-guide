@@ -1,0 +1,52 @@
+:root {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+.related-external { margin-top: 5px; }
+:is(.related-external, .more) > summary {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 5px 0;
+  width: fit-content;
+  max-width: 100%;
+  color: var(--accent);
+  cursor: pointer;
+  list-style: none;
+}
+:is(.related-external, .more) > summary::-webkit-details-marker { display: none; }
+:is(.related-external, .more) > summary::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 2px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+:is(.related-external, .more)[open] > summary::before { transform: rotate(45deg); }
+summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) {
+  .jump:hover { background: var(--wash); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-pointer-input] :is(.jump, .clear, .back) { transition: transform 100ms var(--ease-out); }
+  html[data-pointer-input] :is(.jump, .clear, .back):active { transform: scale(0.97); }
+  html[data-pointer-input] :is(.related-external, .more) > summary::before {
+    transition: transform 150ms var(--ease-out);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  html[data-pointer-input] :is(.jump, .clear, .back, summary):active { opacity: 0.8; }
+}
+
+mark {
+  background: #ffe2a3;
+  color: #382508;
+  border-radius: 2px;
+  font-weight: 650;
+}
+@media (prefers-color-scheme: dark) {
+  mark { background: #654b1e; color: #fff3d4; }
+}
