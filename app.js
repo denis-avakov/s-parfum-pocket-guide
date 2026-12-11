@@ -81,9 +81,7 @@ function recommendations(r) {
       const button = element('button','jump');
       button.type = 'button';
       button.dataset.to = target.code;
-      button.append(element('span','jump-title',target.code + ' · ' + target.displayNames[0]));
-      const prototype = (target.match || '').replace(/\s+—\s+/g,' ');
-      if (prototype) button.append(element('span','jump-destination','По мотивам ' + prototype));
+      button.append(element('span','jump-title',target.code + ' · ' + target.heading));
       button.addEventListener('click',()=>openCard(target,button));
       entry.append(button);
       internal.append(entry);
@@ -172,26 +170,27 @@ function card(r,hits) {
   perfumeSearch.paint(product,r.code,hits);
   product.setAttribute('aria-label', r.code + ' — карточка магазина');
   const titleGroup = element('div','title-group');
-  const name=element('h2','name');
-  perfumeSearch.paint(name,r.displayNames[0],hits);
-  titleGroup.append(name);
-  if (r.displayNames.length>1) {
-    const alternate=element('p','alternate');
-    r.displayNames.slice(1).forEach((value,i)=>{
-      if (i) alternate.append(' / ');
-      perfumeSearch.paint(alternate,value,hits);
-    });
-    titleGroup.append(alternate);
+  const name = element('h2','name');
+  const source = r.source ? link('',r.source) : document.createDocumentFragment();
+  if (r.profile && r.match) {
+    perfumeSearch.paint(source,r.heading,hits);
+    name.append(source);
+  } else {
+    perfumeSearch.paint(name,r.heading,hits);
   }
+  titleGroup.append(name);
   if (r.alias && hits?.has(r.alias) && !hits.has(r.code)) {
     const alias=element('p','alternate');
     perfumeSearch.paint(alias,r.alias,hits);
     titleGroup.append(alias);
   }
-  if (hits?.has(r.title) && !r.displayNames.some(value=>hits.has(value))) {
-    const full=element('p','alternate');
-    perfumeSearch.paint(full,r.title,hits);
-    titleGroup.append(full);
+  if (hits && !hits.has(r.heading)) {
+    const matchedName = r.displayNames.find(value=>hits.has(value)) || (hits.has(r.title) && r.title);
+    if (matchedName) {
+      const alternate = element('p','alternate','S Parfum · ');
+      perfumeSearch.paint(alternate,matchedName,hits);
+      titleGroup.append(alternate);
+    }
   }
   top.append(product, titleGroup);
   const notes = element('p','notes');
@@ -199,11 +198,14 @@ function card(r,hits) {
     if (i) notes.append(element('span','sep','·'));
     perfumeSearch.paint(notes,v,hits);
   });
-  const ref = element('p','ref', r.match.startsWith('Авторск') ? '' : 'По мотивам · ');
-  const refText=r.source ? link('',r.source) : document.createDocumentFragment();
-  perfumeSearch.paint(refText,r.match || 'Не указано',hits);
-  ref.append(refText);
-  box.append(top,notes,ref);
+  box.append(top,notes);
+  // Author descriptions and disputed comparisons belong with the notes.
+  if (!r.profile && r.match) {
+    const ref = element('p','ref');
+    perfumeSearch.paint(source,r.match,hits);
+    ref.append(source);
+    box.append(ref);
+  }
   r.extra.forEach(url => {
     const extra = element('p','extra');
     extra.append(link('Дополнительный источник',url));
@@ -236,7 +238,8 @@ async function load() {
     const rows = await response.json();
     catalog = rows.map(r => {
       const displayNames = catalogNames(r);
-      return {...r,displayNames,searchFields:perfumeSearch.index(r,displayNames)};
+      const heading = r.profile && r.match ? r.match : displayNames[0];
+      return {...r,displayNames,heading,searchFields:perfumeSearch.index(r,displayNames)};
     });
     byCode = new Map(catalog.map(r=>[r.code,r]));
     render();
