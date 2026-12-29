@@ -468,9 +468,13 @@ function searchOriginals(term) {
   },120);
 }
 
+function isShopProduct(value) {
+  return /goldapple\.ru\/|^(?:арт(?:икул)?|код)?[\s.:№#]*\d{6,15}$/i.test(value.trim());
+}
+
 function changeMode(next) {
   const term = perfumeSearch.request(query.value);
-  if (next==='similar' && ['accord','association','code'].includes(term.scope)) query.value = '';
+  if (next==='similar' && !isShopProduct(query.value) && ['accord','association','code'].includes(term.scope)) query.value = '';
   if (next==='catalog') goldOnly.checked = false;
   mode = next;
   onlyFavorites = false;
@@ -487,7 +491,8 @@ function render() {
   clearTimeout(searchTimer);
   requestNumber++;
   const results = mode==='similar' ? [] : matchingRows(term);
-  const auto = mode==='auto' && !onlyFavorites && !perfumeFilters.active() && ['','brand','name'].includes(term.scope) &&
+  const isProduct = isShopProduct(query.value);
+  const auto = mode==='auto' && !onlyFavorites && !perfumeFilters.active() && (isProduct || ['','brand','name'].includes(term.scope)) &&
     !results.length && term.value.length>=3 &&
     !/^[a-zа-я]{1,2}\d+[mwu]?$/iu.test(term.code);
   showingOriginals = mode==='similar' || auto;
@@ -502,7 +507,6 @@ function render() {
     empty.hidden = true;
     // The full reference can contain words that double as local selectors.
     const raw = query.value.trim();
-    const isProduct = /goldapple\.ru\/|^\d{6,}$/i.test(raw);
     searchOriginals(!isProduct && ['','brand','name'].includes(term.scope) ? term : {value:raw,scope:''});
     return;
   }
@@ -519,8 +523,8 @@ clear.addEventListener('click', () => { query.value=''; render(); query.focus();
 async function load() {
   try {
     const [response,notes] = await Promise.all([
-      fetch('./catalog.json?v=10'),
-      fetch('./notes.json?v=10').then(r=>r.ok ? r.json() : {}).catch(()=>({}))
+      fetch('./catalog.json?v=11'),
+      fetch('./notes.json?v=11').then(r=>r.ok ? r.json() : {}).catch(()=>({}))
     ]);
     if (!response.ok) throw Error('catalog');
     const rows = await response.json();

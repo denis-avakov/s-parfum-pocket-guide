@@ -1,14 +1,23 @@
 """Reconcile Gold Apple public product URLs with perfume listings and our reference.
 Run python3 mini-app/tools/build_apple.py from the workspace. Inputs outside web root:
+apple-ego/{w,m,u}-*.json and sku-*.json (listing and volume detail caches),
 apple-feed/products.tsv (official sitemap), pages.jsonl and current.json (public listings),
 apple-work/extra.jsonl (additional product notes), apple-work/
 k.csv, r.csv, z.csv (historical Gold Apple exports, see SOURCES). No reviews or
 marketing copy are published. No product is identified from an ambiguous slug alone.
 """
-import csv, json, re, unicodedata
+import argparse, csv, json, re, unicodedata
 from pathlib import Path
 from collections import Counter,defaultdict
 from functools import lru_cache
+from gold_apple_feed import CONCENTRATIONS, concentration, load_browser
+
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--output',type=Path,help='Write the index to a separate file for QA')
+parser.add_argument('--queue',type=Path,help='Write pending Gold Apple card paths in priority order')
+parser.add_argument('--ego',type=Path,help='Read the card and listing cache from a different directory')
+args=parser.parse_args()
+
 
 SOURCES = [
     'https://goldapple.ru/parfjumerija',
@@ -19,10 +28,12 @@ SOURCES = [
 ]
 APP = Path(__file__).resolve().parents[1]
 WORK = APP.parent / 'apple-work'
+EGO = args.ego or APP.parent / 'apple-ego'
 FEED = APP.parent / 'apple-feed'
 load = lambda path: json.loads(path.read_text())
 ref = load(APP/'discovery.json')
 pyramids = load(APP/'notes.json')
+live, excluded_codes = load_browser(EGO)
 aliases = {'kilianparis':'bykilian','kilian':'bykilian','bvlgari':'bulgari',
     'nicolaiparfumeurcreateurparis':'nicolaiparfumeurcreateur','unitedcolorsofbenetton':'benetton',
     'pacorabanne':'rabanne','armani':'giorgioarmani','hfc':'hautefragrancecompanyhfc',
@@ -31,7 +42,20 @@ aliases = {'kilianparis':'bykilian','kilian':'bykilian','bvlgari':'bulgari',
     'versaceatelier':'versace','jomalone':'jomalonelondon','lattafa':'lattafaperfumes',
     'pennhaligons':'penhaligons','banderas':'antoniobanderas','diptyqueparis':'diptyque',
     'lancomeparis':'lancome','ysl':'yvessaintlaurent','maisonmargiela':'maisonmartinmargiela',
-    'liquidesimaginaires':'lesliquidesimaginaires','lecouvent':'lecouventmaisondeparfum','laurentmazzone':'laurentmazzoneparfums','lacoste':'lacostefragrances'}
+    'liquidesimaginaires':'lesliquidesimaginaires','lecouvent':'lecouventmaisondeparfum','laurentmazzone':'laurentmazzoneparfums','lacoste':'lacostefragrances',
+    'bugatti':'bugattifashion','marinadebourbon':'princessemarinadebourbon',
+    'geparlys':'geparlysparfums','dilis':'dilisparfum','richardmaisondeparfum':'richard',
+    'bonparfumeurparis':'bonparfumeur','casamorati':'casamorati1888','rojaparfums':'rojadove',
+    'onceperfume':'once','goldfieldbanks':'goldfieldbanksaustralia',
+    'snnmessencecapturedbysynonyme':'synonyme','khayali':'khayaliperfumes',
+    'ninopase':'nino','thomasdemonacoparfums':'thomasdemonaco',
+    'rosendomateu':'rosendomateuolfactiveexpressions','mariejeannegrasse':'mariejeanne',
+    'nonplusultraparfume':'nonplusultraparfum','kinetic':'kineticperfumes',
+    'besobeach':'besobeachperfumes','leranenaatelierparfumes':'leranena',
+    'leranenaunrealparfum':'leranena','bastille':'bastilleparfums','annayakeperfume':'annayake',
+    'fiilitparfumduvoyage':'fiilit','stephanehumbertlucas':'stephanehumbertlucas777',
+    'parliparfummission':'parliparfum','thameenlondon':'thameen',
+    'новаязаря':'новаязаряthenewdawn','khadlaj':'khadlajperfumes','verdii':'verdiifragrance'}
 @lru_cache(maxsize=100000)
 def key(t):
     return re.sub('[^a-zа-я0-9]','',unicodedata.normalize('NFKD',t.lower().replace('ё','е')).replace('æ','ae').replace('œ','oe'))
@@ -58,8 +82,15 @@ for ident,bi,n,year,g,links in ref['rows']:
     bk,nk=brand(b),key(n)
     if not nk: continue
     indexed[bk,nk].add(ident)
+    if bk=='новаязаряthenewdawn' and ' (' in n:
+        indexed[bk,key(n.split(' (')[0])].add(ident)
+    if bk=='rosendomateuolfactiveexpressions':
+        if match:=re.match(r'rosendomateu(no\d+)',nk):
+            indexed[bk,match[1]].add(ident)
+    if bk=='bonparfumeur' and (match:=re.match(r'^(\d{3})([^0-9]+)$',nk)):
+        indexed[bk,match[2]+match[1]].add(ident)
     for part in {bk,key(b),bk.removesuffix('fragrances')}:
-        if len(part)>2 and nk.startswith(part) and len(nk)>len(part)+2:
+        if len(part)>2 and nk.startswith(part) and (len(nk)>len(part)+2 or nk[len(part):].isdigit()):
             indexed[bk,nk[len(part):]].add(ident)
     if len(bk)>=4 and len(nk)>=4: brand_titles.setdefault(bk+nk,set()).add(ident)
 for _,label,_,_ in read('k'):
@@ -80,9 +111,12 @@ def identify(b,n):
         'givenchy':{'irresistibleveryfloral':'irresistiblegivenchyveryfloral','gentlemansocietyeaudeparfum':'gentlemansociety'},
         'versace':{'eaufraiche':'versacemaneaufraiche','dylanturquoise':'versacepourfemmedylanturquoise'},
         'dolcegabbana':{'kpourhomme':'kbydolcegabbana'},
+        'bonparfumeur':{'104orangevertejacinthelierre':'104orangevertejacynthelierre'},
     }
     nk=alternatives.get(bk,{}).get(nk,nk)
     matches=indexed.get((bk,nk),set())
+    if not matches and bk=='hugoboss':
+        matches=indexed.get((bk,'boss'+nk),set())
     if not matches and bk=='bulgari':
         matches=indexed.get((bk,re.sub('^(?:legemme|allegra)','',nk)),set())
     if not matches and bk=='bykilian':
@@ -106,11 +140,13 @@ with (FEED/'products.tsv').open() as f:
 products={}
 blocked=set()
 typed={}
+archive_types={}
 for code,label,desc,how in read('r'):
     if not personal.match(label) or badname.search(label):
         blocked.add(code)
         continue
     typed[code]=(clean(personal.sub('',label)),desc)
+    archive_types[code]=concentration(personal.match(label)[0]) or ''
 seen_codes=set()
 direct_notes={}
 extra_gender={}
@@ -124,39 +160,162 @@ if (WORK/'extra.jsonl').exists():
             continue
         extra_gender[code]={'мужской':'m','женский':'w','для мужчин':'m','для женщин':'w','унисекс':'u'}.get(who,'')
         direct_notes[code]=[n.strip() for k,v in x.items() if k.endswith('ноты') for n in re.split(',|;| и ',v) if n.strip()]
-def add(b,n,code,desc,source,gender=''):
+# A title like "Eros" occurs in several concentrations on the shop. The
+# product type can carry the only difference, while Fragrantica usually
+# includes the concentration in the title of all but the original release.
+# "Essence" and "Elixir" frequently belong to the name itself, e.g.
+# Bvlgari Man Wood Essence is available as both EDP and Parfum.
+suffixes={key(v):k for k,v in CONCENTRATIONS.items() if k not in ('essence','elixir')}
+suffixes.update({'edp':'edp','edt':'edt','edc':'edc'})
+suffixes=sorted(suffixes.items(),key=lambda p:-len(p[0]))
+def family(b,n,kind):
+    stem=key(n)
+    for suffix,k in suffixes:
+        if stem.endswith(suffix) and len(stem)>len(suffix):
+            before=stem[:-len(suffix)]
+            # "Le Parfum", "Mon Parfum" etc. are names in their own right.
+            if suffix=='parfum' and before.endswith(('le','mon','de','un','du','elixir')):
+                continue
+            return (brand(b),before),k,True
+    return (brand(b),stem),kind,False
+
+known_kinds=defaultdict(set)
+known_genders=defaultdict(set)
+def qualified(b,n,kind):
+    labels=[CONCENTRATIONS[kind]]
+    if kind in ('edt','edp','edc'): labels.append(kind.upper())
+    if kind=='elixir': labels.append('Elixir de Parfum')
+    hits={identify(b,n+' '+label) for label in labels} - {None}
+    if len(hits)==1: return next(iter(hits))
+
+@lru_cache(maxsize=None)
+def gendered(b,n,kind,gender):
+    # A shop can name both scents simply "Dylan Blue" or "Eternity".
+    # Only use explicit gendered titles of the same brand and exact family.
+    if gender not in ('m','w'): return None
+    tags=('Pour Homme','For Men','For Him') if gender=='m' else ('Pour Femme','For Women','For Her')
+    names=[s for t in tags for s in (n+' '+t,t+' '+n)]
+    def only(ids):
+        matches={i for i in ids if i and idrow[i][2]==gender}
+        if len(matches)==1: return next(iter(matches))
+    if kind:
+        result=only(qualified(b,s,kind) for s in names)
+        if result: return result
+    # A gender suffix may turn "The Scent" Parfum into a differently
+    # concentrated "The Scent For Her" EDP. Keep these releases separate.
+    return only(identify(b,s) for s in names
+                if not kind or not known_kinds.get(family(b,s,'')[0])
+                or kind in known_kinds[family(b,s,'')[0]])
+
+@lru_cache(maxsize=None)
+def version(b,n,kind,gender):
+    base,kind,explicit=family(b,n,kind)
+    known=known_kinds.get(base,set())
+    if not kind and len(known)==1:
+        kind=next(iter(known))
+    label=CONCENTRATIONS.get(kind,'')
+    # Opposite-gender releases of the same shop title may be sold in
+    # different concentrations. Only disambiguate when the evidence is direct.
+    if gender in ('w','m'):
+        opposite='m' if gender=='w' else 'w'
+        relevant={k for k in known if known_genders[base,k]!={opposite}}
+    else:
+        relevant=known
+    if explicit:
+        fid=identify(b,n)
+        if not fid:
+            fid=qualified(b,base[1],kind)
+    else:
+        fid=qualified(b,n,kind) if label else None
+        if not fid and kind not in ('elixir','solid','oil','extrait','essence'):
+            fid=identify(b,n)
+            if gender in ('w','m') and (not fid or idrow[fid][2] not in (gender,'u')):
+                # A title that already includes a concentration is unambiguous.
+                alt=gendered(b,n,kind,gender)
+                if alt and (len(relevant)<=1 or family(b,idrow[alt][1],'')[1]==kind):
+                    fid=alt
+            # One of two strengths can be an unsuffixed original. If we
+            # cannot tell which one, preserve both without assigning that ID.
+            if fid and len(relevant)>1 and not family(b,idrow[fid][1],'')[2]:
+                other=relevant-{kind}
+                if not kind or any(not qualified(b,n,t) for t in other):
+                    fid=None
+    if fid and gender in ('w','m') and idrow[fid][2] not in (gender,'u'): fid=None
+    display=n
+    if kind and not explicit and not key(n).endswith(key(label)) and (len(known)>1 or kind in ('solid','oil','elixir')):
+        display+=' '+label
+    return base,kind,fid,display
+
+entries=[]
+descriptions={}
+def add(b,n,code,desc,source,gender='',kind=''):
     b,n=title(b.strip()),title(clean(n))
     if key(b) in ('hellokitty','чебурашка','cityfunny','disney','disneyprincess','frozen','barbie'): return
-    if not key(n) or not key(b) or (badname.search(n) and source!='current') or n.lower() in ('none','not available'): return
-    if (code in blocked and source!="current") or code in seen_codes: return
+    if code in excluded_codes: return
+    if not key(n) or not key(b) or (badname.search(n) and source not in ('current','ego')) or n.lower() in ('none','not available'): return
+    if code in blocked and source not in ('current','ego'): return
     if code and not re.fullmatch('[0-9]{6,15}',code): return
+    if code and desc and len(desc)>len(descriptions.get((code,brand(b)),'')):
+        descriptions[code,brand(b)]=desc
+    if code in seen_codes: return
     if code: seen_codes.add(code)
     gender=gender or extra_gender.get(code,'')
-    fid=identify(b,n)
-    if fid and gender and gender!='u' and idrow[fid][2] not in (gender,'u'): fid=None
-    k=('ref',fid) if fid else (brand(b),key(n))
+    if source!='ego': kind=kind or archive_types.get(code,'')
+    base,kind,_=family(b,n,kind)
+    if kind: known_kinds[base].add(kind)
+    if gender: known_genders[base,kind].add(gender)
+    entries.append((b,n,code,source,gender,kind))
+
+def merge(b,n,code,source,gender,kind):
+    if not gender and source!='map':
+        base,_,_=family(b,n,kind)
+        audiences=known_genders[base,kind]
+        if len(audiences)==1: gender=next(iter(audiences))
+    base,kind,fid,n=version(b,n,kind,gender)
+    genders=known_genders[base,kind]
+    separate={'w','m'}<=genders
+    if separate and fid and idrow[fid][2]=='u': fid=None
+    k=('ref',fid) if fid else ('label',base,kind,gender if separate else '')
     if k not in products: products[k]=dict(brand=b,name=n,ids=[],ref=fid,desc='',source=source,gender=gender)
     p=products[k]
-    if code and code not in p['ids']: p['ids'].append(code)
+    if code: p['ids'].append(code)
+    desc=descriptions.get((code,brand(b)),'')
     if len(desc)>len(p['desc']): p['desc']=desc
     if gender and not p['gender']: p['gender']=gender
 def addarchive(code,b,n,desc,how,source):
     if not b or not n or badname.search(n) or baduse.search(desc+' '+how): return
     if code not in typed and not (usage.search(how+' '+desc) or identify(b,n)): return
     add(b,n,code,desc,source)
-if (FEED/'current.json').exists():
-    for r in load(FEED/'current.json'):
-        code=str(r['id'])
-        direct_notes[code]=r['notes']
-        add(r['brand'],r['name'],code,'','current',r['gender'])
+current=load(FEED/'current.json') if (FEED/'current.json').exists() else []
+for r in current:
+    code=str(r['id'])
+    if r['notes']: direct_notes[code]=r['notes']
+    if r['gender']: extra_gender[code]=r['gender']
+live_notes={}
+for row in live:
+    gender=row.gender
+    # A size can be assigned to the wrong section (e.g. HOGGAR 50 ml).
+    # Resolve a split listing only with a single matching reference.
+    if {'w','m'}<=row.sections:
+        ref_id=identify(row.brand,row.name)
+        if ref_id and idrow[ref_id][2] in row.sections:
+            gender=idrow[ref_id][2]
+    for code in row.codes:
+        if row.notes:
+            live_notes[code]=row.notes
+            direct_notes[code]=row.notes
+        add(row.brand,row.name,code,'','ego',gender,row.kind)
+for r in current:
+    add(r['brand'],r['name'],str(r['id']),'','current',r['gender'],concentration(r['type']) or '')
+blocked.update(excluded_codes)
 if (FEED/'pages.jsonl').exists():
-    known={(brand(p['brand']),key(p['name'])) for p in products.values()}
+    known={(brand(b),key(n)) for b,n,*_ in entries}
     for line in (FEED/'pages.jsonl').read_text().splitlines():
         r=json.loads(line)
         t=' '.join(r['title'].split())
         if not personal.match(t): continue
         b,n=split(personal.sub('',t))
-        if b and (brand(b),key(n)) not in known: add(b,n,'','','web')
+        if b and (brand(b),key(n)) not in known: add(b,n,'','','web',kind=concentration(personal.match(t)[0]) or '')
 for code,label,desc,how in read('k'):
     b,_,n=label.partition(':')
     addarchive(code,b,n.strip(),desc,how,'k')
@@ -173,6 +332,7 @@ for slug,codes in by_slug.items():
     if ids and len(ids)==1:
         b,n,*_=idrow[next(iter(ids))]
         for code in codes: add(b,n,code,'','map')
+for entry in entries: merge(*entry)
 print(len(products),Counter((p['source'],bool(p['ref'])) for p in products.values()))
 print(Counter(p['brand'] for p in products.values() if not p['ref']).most_common(26))
 
@@ -180,7 +340,40 @@ print(Counter(p['brand'] for p in products.values() if not p['ref']).most_common
 # ingredients only, and require more than one in common with the shop.
 def norm(t): return t.lower().replace('ё','е')
 vocab={norm(n):n for notes in pyramids.values() for n in notes}
-syn={'белый мускус':'мускус','белый кедр':'кедр','белая фрезия':'фрезия','цветок апельсина':'апельсиновый цвет','флердоранж':'апельсиновый цвет','сандаловое дерево':'сандал','мадагаскарская ваниль':'ваниль','болгарская роза':'роза','белый жасмин':'жасмин','жасмин самбак':'жасмин'}
+syn={
+    'белый мускус':'мускус','белый кедр':'кедр','белая фрезия':'фрезия',
+    'цветок апельсина':'апельсиновый цвет','флердоранж':'апельсиновый цвет',
+    'цветы апельсина':'апельсиновый цвет','цветов апельсина':'апельсиновый цвет',
+    'сандаловое дерево':'сандал','мадагаскарская ваниль':'ваниль',
+    'болгарская роза':'роза','дамасская роза':'роза','майская роза':'роза',
+    'белый жасмин':'жасмин','жасмин самбак':'жасмин','жасмина самбак':'жасмин',
+    'листья томатов':'лист томата','можжевеловые ягоды':'ягоды можжевельника',
+    'древесина':'древесные ноты','древесные оттенки':'древесные ноты',
+    'древесный аккорд':'древесные ноты','водный аккорд':'водные ноты',
+    'кедровое дерево':'кедр','кашемировое дерево':'кашмировое дерево',
+    'агаровое дерево':'уд','пряности':'специи','цитрус':'цитрусы',
+    'цитрусовые ноты':'цитрусы','цитрусовый аккорд':'цитрусы','цитрусов':'цитрусы',
+    'красный апельсин':'апельсин','цветочный букет':'цветочные ноты',
+    'листья пачули':'пачули','зеленое яблоко':'яблоко','зеленый инжир':'инжир',
+    'молочный аккорд':'молоко','горького миндаля':'горький миндаль',
+    'оррис':'корень ириса','опопанакс':'опопонакс','бобов тонка':'бобы тонка',
+    'олибанум':'ладан','плюмерия':'франжипани','водная нота':'водные ноты',
+    'бурбонская ваниль':'ваниль','зелень':'зеленые ноты',
+    'древесные акценты':'древесные ноты','древесные нюансы':'древесные ноты',
+    'розовый грейпфрут':'грейпфрут','сицилийский апельсин':'апельсин',
+    'индонезийский пачули':'пачули','розовая древесина':'розовое дерево',
+    'фрукты':'фруктовые ноты','экзотические фрукты':'фруктовые ноты',
+    'цветы':'цветочные ноты','винный аккорд':'вино','черного перца':'черный перец',
+    'вирджинский кедр':'кедр','листья фиалки':'лист фиалки',
+    'амбервуд':'амбровое дерево','свежий имбирь':'имбирь',
+    'зеленые аккорды':'зеленые ноты','древесины':'древесные ноты',
+    'акватические аккорды':'водные ноты','лавровый лист':'лавр',
+    'гуаяк':'гваяковое дерево','бигарад':'горький апельсин',
+    'африканский апельсиновый цветок':'апельсиновый цвет',
+    'смола':'смолы','бензойная смола':'бензоин','табачный лист':'табак',
+    'красный мандарин':'мандарин','лакрица':'лакричник',
+    'австралийский сандал':'сандал','высушенная древесина':'древесные ноты',
+}
 declensions=defaultdict(set)
 for label,n in vocab.items():
     if len(label)<3 or len(label.split())>2 or 'ноты' in label: continue
@@ -194,14 +387,22 @@ for label,n in vocab.items():
     else: continue
     for end in suffix: declensions[label[:-1]+end].add(n)
 rare={'мир','сон','лист','соль','вода','пудра','кожа','чай','лед','дух','сахар','дым','земля','песок','вино','молоко','воздух'}
+def card_notes(p):
+    # A single directly listed note, even if not in our vocabulary, is stronger
+    # evidence than any number of words from an old product description.
+    for source in (live_notes,direct_notes):
+        raw=max((source[i] for i in p['ids'] if source.get(i)),key=len,default=[])
+        if raw: return raw
+    return []
+
 def extract(p):
-    raw=next((direct_notes[i] for i in p['ids'] if direct_notes.get(i)),[])
+    raw=card_notes(p)
     if raw:
         found=set()
         for n in raw:
-            t=norm(n)
-            plain=re.sub('^(?:аккорд |белый |красное |черная |мадагаскарская |турецкая |итальянский |индийский )','',t)
-            label=vocab.get(syn.get(t,t)) or vocab.get(plain)
+            t=re.sub(r'^(?:аккорды?|эссенция|абсолю|эфирное масло|масло|экстракт) +','',norm(n).strip(' .'))
+            plain=re.sub('^(?:белый |белая |красное |черная |мадагаскарская |турецкая |итальянский |индийский |тунисский |французский |калабрийский )','',t)
+            label=vocab.get(syn.get(t,t)) or vocab.get(syn.get(plain,plain))
             if label: found.add(label)
             elif len(declensions.get(plain,()))==1: found.update(declensions[plain])
         return found
@@ -247,6 +448,7 @@ items=[]
 from_path=[]
 aliases_by_slug=defaultdict(set)
 coverage=Counter()
+covered=set()
 for p in products.values():
     fid=p['ref']
     ids=p['ids']
@@ -266,6 +468,7 @@ for p in products.values():
     for code in ids:
         if code in slugs: aliases_by_slug[slugs[code]].add(len(items))
     coverage['notes' if matches and matches[0][1]=='notes' else 'reference' if compatible else 'unresolved']+=1
+    if matches or compatible: covered.update(ids)
     if p['source']=='map': from_path.append(len(items))
     items.append(record)
 # A slug shared by multiple volumes is only a *suggestion*, never an ID match.
@@ -277,4 +480,22 @@ for slug,indices in aliases_by_slug.items():
         if code not in seen_codes and code not in blocked:
             candidates[code]=index
 print(coverage,'items',len(items),'articles',sum(len(p[4]) for p in items),'possible volumes',len(candidates))
-(APP/'apple.json').write_text(json.dumps(dict(sources=SOURCES,items=items,candidates=candidates,fromPath=from_path),ensure_ascii=False,separators=(',',':')))
+if args.queue:
+    pending=[row for row in live if row.path and not row.has_details and not seen_codes.isdisjoint(row.codes)]
+    def priority(row):
+        # First unknown releases, then products with missing volumes and notes.
+        if covered.isdisjoint(row.codes): return 0
+        if row.volume_count>len(row.codes): return 1
+        if not any(direct_notes.get(i) for i in row.codes): return 2
+        return 3
+    pending.sort(key=priority)
+    paths=list(dict.fromkeys(row.path for row in pending))
+    print('Detail queue:',len(paths),dict(Counter(map(priority,pending))))
+    tmp=args.queue.with_suffix(args.queue.suffix+'.tmp')
+    tmp.write_text(json.dumps(paths,ensure_ascii=False,indent=2)+'\n')
+    tmp.replace(args.queue)
+out=args.output or APP/'apple.json'
+payload=dict(sources=SOURCES,items=items,candidates=candidates,fromPath=from_path)
+tmp=out.with_suffix(out.suffix+'.tmp')
+tmp.write_text(json.dumps(payload,ensure_ascii=False,separators=(',',':')))
+tmp.replace(out)

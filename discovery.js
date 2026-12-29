@@ -4,7 +4,7 @@
 // index live in a worker so local SKU search never waits on them.
 const perfumeDiscovery = (() => {
   if (typeof document === 'undefined') {
-    importScripts('./readings.js?v=10', './search.js?v=10');
+    importScripts('./readings.js?v=11', './search.js?v=11');
     let index;
     self.onmessage = async ({data}) => {
       const {id, raw, limit, scope, gold} = data;
@@ -26,7 +26,7 @@ const perfumeDiscovery = (() => {
   let nextId = 0;
   const pending = new Map();
   function start() {
-    const instance = new Worker('./discovery.js?v=10');
+    const instance = new Worker('./discovery.js?v=11');
     instance.onmessage = ({data}) => {
       const request = pending.get(data.id);
       if (!request) return;
@@ -55,7 +55,7 @@ const perfumeDiscovery = (() => {
 
   async function loadIndex() {
     async function data(file) {
-      const response = await fetch('./'+file+'?v=10');
+      const response = await fetch('./'+file+'?v=11');
       if (!response.ok) throw new Error(file);
       return response.json();
     }
@@ -70,6 +70,27 @@ const perfumeDiscovery = (() => {
   }
 
   function makeIndex({brands, rows, choices},shop) {
+    // Gold Apple places the product type between the brand and name on
+    // copied product labels. Keep it as a version selector, separate from
+    // the name. An explicit concentration in the title is more specific.
+    const release = / (eau de toilette|eau de parfum|eau de cologne|extrait de parfum|perfume oil|solid perfume|parfum|edp|edt|edc)$/;
+    const labels = new Map([
+      ['парфюмерная вода','edp'], ['парфюмированная вода','edp'], ['туалетная вода','edt'],
+      ['одеколон','edc'], ['духи','parfum'], ['твердые духи','solid perfume'],
+      ['масляные духи','perfume oil'], ['экстракт духов','extrait de parfum'],
+      ['eau de parfum','edp'], ['eau de toilette','edt'], ['eau de cologne','edc']
+    ]);
+    const shopType = /(?:^| )(парфюмерная вода|парфюмированная вода|туалетная вода|одеколон|масляные духи|твердые духи|экстракт духов|духи)(?: концентрированные| с роликовым аппликатором)?(?: |$)/;
+    function queryParts(raw) {
+      let value = normalize(raw.replace(/\s+\d+(?:[.,]\d+)?\s*(?:мл|ml)\s*$/i,''));
+      const product = value.match(shopType);
+      if (product) value = value.replace(shopType,' ').trim();
+      const suffix = value.match(release);
+      const type = suffix?.[1] || product?.[1];
+      if (suffix) value = value.slice(0,suffix.index);
+      return {value,type:labels.get(type) || type};
+    }
+
     const lookup = new Map(rows.map((r,i)=>[r[0],i]));
     const apple = new Map(), article = new Map();
     const firstShop = rows.length;
@@ -80,7 +101,7 @@ const perfumeDiscovery = (() => {
       if (!brandIds.has(brand)) brandIds.set(brand,brands.push(brand)-1);
       const id = ref || 'gold-'+i;
       apple.set(id,{matches,notes,gender,bySlug:fromPath.has(i)});
-      for (const code of codes) article.set(code,rows.length);
+      for (const code of codes) article.set(String(code),rows.length);
       const origin = rows[lookup.get(ref)];
       rows.push([id,brandIds.get(brand),name,origin?.[3],gender,origin?.[5] || []]);
     }
@@ -89,7 +110,6 @@ const perfumeDiscovery = (() => {
     // absent from the store. A phonetic fallback covers other Latin words.
     const readings = new Map();
     const spoken = {
-      ...perfumeSearch.brandReadings, ...perfumeReadings,
       'For Me by Gold Apple': ['фор ми бай голд эпл','фор ми','золотое яблоко','фор ми бай голд апл'],
       'Mesmerize Me': ['месмерайз ми','мезмерайз ми','месмерайз ме'],
       'Conquer Me':['конкер ми','конквер ми'],
@@ -100,6 +120,25 @@ const perfumeDiscovery = (() => {
       'Kilian Paris':['килиан париж','киллиан парис','килиан'],
       'Vanilla Blush':['ванилла блаш','ванила блаш','ваниль блаш'],
       'Coach':['коуч'],
+      'Jimmy Choo':['джимми чу','джими чу'],
+      'MEXX':['мекс','меккс'],
+      'Inspired Glow for Him':['инспайред глоу фор хим','инспаиред глоу фор хим'],
+      'VEXES':['вексес','вексис'],
+      'LA MAISON DE LA VANILLE':['ла мезон де ла ваниль','ла мэзон де ла ваниль'],
+      'Vanille raisin':['ваниль резен','ваниль рейзин'],
+      'Banderas':['бандерас','антонио бандерас'],
+      'Chopard':['шопард','шопар'],
+      'HFC':['эйч эф си','аш эф си'],
+      'Karl Lagerfeld':['карл лагерфельд','карл лагерфелд'],
+      'The Scent':['зэ сент','зе сент'],
+      'Aqva Pour Homme':['аква пур ом','аква пур хом'],
+      'Man Extreme':['мен экстрим','мэн экстрим'],
+      'Man Ice':['мен айс','мэн айс'],
+      'Acqua di Parma':['аква ди парма'],
+      'MAAG':['мааг'],
+      'Casamorati':['казаморати','касаморати'],
+      'Bruno Banani':['бруно банани'],
+      'Simone Andreoli':['симоне андреоли'],
       'Love Republic':['лав репаблик','лав републик'],
       'Osmassino':['осмассино','осмасино'],
       'Black leaf kiss by k.borodina':['блэк лиф кисс бай к бородина','блэк лиф кис','блек лиф кисс бородина'],
@@ -108,7 +147,7 @@ const perfumeDiscovery = (() => {
       'Dilis':['дилис'],
       'Neydo':['нейдо'],
       'Lacoste':['лакост','лакоста'],
-      'Bvlgari':['булгари','бвлгари'],
+      'Bvlgari':['булгари','бвлгари','bulgari'],
       'Gucci':['гуччи','гучи'],
       'Lacoste Fragrances':['лакост','лакоста'],
       'Kajal':['каджал','каджаль'],
@@ -128,8 +167,9 @@ const perfumeDiscovery = (() => {
       'Bianco Latte': ['бьянко латте','бианко латте'],
       'Giardini Di Toscana': ['джардини ди тоскана'],
       'Libre': ['либре','либр'],
-      'By Kilian': ['бай килиан','киллиан'],
-      'Rabanne': ['пако рабан','рабанн'],
+      'By Kilian': ['бай килиан','киллиан','kilian paris'],
+      'Rabanne': ['пако рабан','рабанн','paco rabanne'],
+      'Mugler': ['мюглер','тьерри мюглер','thierry mugler'],
       'Thierry Mugler': ['тьерри мюглер'],
       'Jean Paul Gaultier': ['жан поль готье','жан пол готье'],
       'Maison Martin Margiela': ['мезон мартин маржела','мейсон маржела'],
@@ -152,8 +192,11 @@ const perfumeDiscovery = (() => {
       'Euphoria': ['эйфория','еуфория'],
       'Layton': ['лейтон'],
     };
-    for (const [label,variants] of Object.entries(spoken)) {
-      readings.set(normalize(label),variants.map(normalize));
+    for (const source of [perfumeSearch.brandReadings,perfumeReadings,spoken]) {
+      for (const [label,variants] of Object.entries(source)) {
+        const key = normalize(label);
+        readings.set(key,[...new Set([...variants.map(normalize),...(readings.get(key)||[])])]);
+      }
     }
     const pronunciation = {
       black:'блэк', white:'вайт', green:'грин', blue:'блю', red:'ред', gold:'голд',
@@ -165,7 +208,10 @@ const perfumeDiscovery = (() => {
       leather:'лезер', angel:'ангел', no:'номер', love:'лав',
       sweet:'свит', water:'вотер', musk:'муск', noir:'нуар', sauvage:'саваж',
       cloud:'клауд', smoke:'смоук', vanilla:'ванилла', soleil:'солей',
-      temptation:'темптейшн', for:'фор', devotion:'девошн', obsession:'обсешн', scandal:'скандал'
+      temptation:'темптейшн', for:'фор', devotion:'девошн', obsession:'обсешн', scandal:'скандал',
+      ice:'айс', him:'хим', bottled:'боттлд', beyond:'бейонд', absolu:'абсолю', hero:'хиро',
+      urban:'урбан', cool:'кул', seduction:'седакшн', amber:'амбер', pepper:'пеппер',
+      garden:'гарден', vanille:'ваниль', blossom:'блоссом', dream:'дрим', daisy:'дейзи'
     };
     const letters = {a:'а',b:'б',c:'к',d:'д',e:'е',f:'ф',g:'г',h:'х',i:'и',j:'ж',
       k:'к',l:'л',m:'м',n:'н',o:'о',p:'п',q:'к',r:'р',s:'с',t:'т',u:'у',v:'в',
@@ -181,15 +227,14 @@ const perfumeDiscovery = (() => {
       transliterations.set(word,value);
       return value;
     }
-    const vocabulary = new Map();
-    function addWord(word) {
+    const vocabulary = new Map(), shopVocabulary = new Map();
+    function addWord(word, words = vocabulary) {
       if (word.length<4 || word.length>32 || !/^\p{L}+$/u.test(word)) return;
       const key = word.length;
-      if (!vocabulary.has(key)) vocabulary.set(key,new Set());
-      vocabulary.get(key).add(word);
+      if (!words.has(key)) words.set(key,new Set());
+      words.get(key).add(word);
     }
-    function entry(label, brand = false) {
-      const primary = normalize(label);
+    function entry(primary, brand = false) {
       const forms = new Set([primary,...(readings.get(primary) || [])]);
       forms.add(primary.split(' ').map(pronounce).join(' '));
       const variants = [...forms];
@@ -201,17 +246,43 @@ const perfumeDiscovery = (() => {
       for (const word of spaced.split(' ')) addWord(word);
       return {words:' '+spaced+' ', compact:'|'+joined.join('|')+'|'};
     }
-    const houses = brands.map(label=>entry(label,true));
-    const titles = rows.map(row=>entry(row[2]));
+    const normalizedBrands = brands.map(normalize);
+    const houses = normalizedBrands.map(label=>entry(label,true));
+    const brandNames = new Set(normalizedBrands);
+    const releases = new Map(), baseTitles = new Map(), shopRows = [];
+    const titles = rows.map(([id,,name],i)=>{
+      if (apple.has(id)) shopRows.push(i);
+      const normalized = normalize(name);
+      const suffix = normalized.match(release);
+      if (suffix) {
+        releases.set(id,labels.get(suffix[1]) || suffix[1]);
+        baseTitles.set(i,entry(normalized.slice(0,suffix.index)));
+      }
+      return entry(normalized);
+    });
     transliterations.clear();
 
+    // Gold-only queries need spelling variants from the store's brands and
+    // titles only, including alternative names attached to the same reference.
+    const shopHouses = new Set();
+    for (const i of shopRows) {
+      shopHouses.add(rows[i][1]);
+      for (const word of titles[i].words.split(' ')) addWord(word,shopVocabulary);
+      if (baseTitles.has(i)) {
+        for (const word of baseTitles.get(i).words.split(' ')) addWord(word,shopVocabulary);
+      }
+    }
+    for (const i of shopHouses) {
+      for (const word of houses[i].words.split(' ')) addWord(word,shopVocabulary);
+    }
+
     // Compare each distinct word once, and only when literal matches run out.
-    function corrections(token) {
+    function corrections(token,words) {
       if (token.length<4 || token.length>32 || !/^\p{L}+$/u.test(token)) return [];
       const limit = token.length<8 ? 1 : 2;
       const matches = [[],[]];
       for (let length=token.length-limit; length<=token.length+limit; length++) {
-        for (const word of vocabulary.get(length) || []) {
+        for (const word of words.get(length) || []) {
           if (word===token || !word.includes(token[0]) && !word.includes(token.at(-1))) continue;
           const edits = perfumeSearch.distance(token,word,limit);
           if (edits<=limit) matches[edits-1].push(word);
@@ -231,16 +302,19 @@ const perfumeDiscovery = (() => {
         notes:info?.notes || []};
     }
     return function search(raw,limit,scope,gold) {
-      const product = raw.match(/(?:^|\b)(?:https?:\/\/)?(?:www\.)?goldapple\.ru\/(?:review\/product\/)?(\d{6,15})(?:-([^?\s/#]+))?/i);
-      const code = product?.[1] || raw.match(/^(?:арт(?:икул)?[. №]*)?(\d{6,15})$/i)?.[1];
+      raw = raw.trim();
+      const product = raw.match(/(?:^|[\s«"(<])(?:https?:\/\/)?(?:www\.)?goldapple\.ru\/(?:review\/product\/)?(\d{6,15})(?:-([^?\s/#]+))?(?=$|[\s/?#.,;!)»"])/i);
+      const code = product?.[1] || raw.match(/^(?:арт(?:икул)?|код)?[\s.:№#]*(\d{6,15})$/i)?.[1];
       if (code) {
         if (article.has(code)) return [format(article.get(code))];
         if (Object.prototype.hasOwnProperty.call(shop.candidates,code)) return [{...format(firstShop+shop.candidates[code]),bySlug:true}];
         if (!product?.[2]) return [];
         return search(product[2].replace(/^(?:parfumernaa-voda|parfjumernaja-voda|tualetnaja-voda|duhi)-/,'').replace(/-\d+-ml$/,''),limit,'',gold).map(r=>({...r,bySlug:true}));
       }
-      const value = normalize(raw.replace(/^(?:парфюмерная вода|туалетная вода|духи|одеколон|парфюмированная вода)\s+/i,'')
-        .replace(/\s+\d+(?:[.,]\d+)?\s*(мл|ml)$/i,''));
+      if (/https?:\/\/|goldapple\.ru\//i.test(raw)) return [];
+      const normalized = normalize(raw);
+      const {value,type} = scope==='brand' || brandNames.has(normalized)
+        ? {value:normalized} : queryParts(raw);
       if (!value) return [];
       const tokens = value.split(' ');
       const query = value.replaceAll(' ','');
@@ -265,10 +339,11 @@ const perfumeDiscovery = (() => {
         const missing = tokens.filter(t=>!brand.words.includes(' '+t));
         return {rank,rest,missing};
       });
+      const getTitle = i=>type && baseTitles.get(i) || titles[i];
       function rank(index) {
         const brand = brandsForQuery[rows[index][1]];
         if (scope==='brand' || brand.rank===0) return brand.rank;
-        const title = titles[index];
+        const title = getTitle(index);
         if (title.compact.includes(exact)) return 0;
         for (const suffix of brand.rest) {
           if (title.compact.includes(suffix+'|')) return 0;
@@ -285,9 +360,11 @@ const perfumeDiscovery = (() => {
       }
       const capacity = limit*2;
       let total = 0;
-      const allowed = i=>!gold || apple.has(rows[i][0]);
-      for (let i=0; i<rows.length; i++) {
-        if (!allowed(i)) continue;
+      const count = gold ? shopRows.length : rows.length;
+      const compatible = i=>!type || !releases.has(rows[i][0]) || releases.get(rows[i][0])===type;
+      for (let j=0; j<count; j++) {
+        const i=gold ? shopRows[j] : j;
+        if (!compatible(i)) continue;
         const score = rank(i);
         if (score<0 || buckets[score].length>=capacity) continue;
         buckets[score].push(i);
@@ -295,7 +372,7 @@ const perfumeDiscovery = (() => {
         if (buckets[0].length>=capacity) break;
       }
       if (total<capacity && tokens.length<=10) {
-        const patterns = tokens.map(corrections);
+        const patterns = tokens.map(token=>corrections(token,gold ? shopVocabulary : vocabulary));
         const exactHits = new Set(buckets.flat());
         const costs = (text,k) => {
           if (text.includes(' '+tokens[k])) return 0;
@@ -304,12 +381,13 @@ const perfumeDiscovery = (() => {
           return Infinity;
         };
         const brandCosts = houses.map(brand=>tokens.map((_,k)=>scope==='name' ? Infinity : costs(brand.words,k)));
-        for (let i=0; i<rows.length && total<capacity; i++) {
-          if (exactHits.has(i) || !allowed(i)) continue;
+        for (let j=0; j<count && total<capacity; j++) {
+          const i=gold ? shopRows[j] : j;
+          if (exactHits.has(i) || !compatible(i)) continue;
           const house = brandCosts[rows[i][1]];
           let edits = 0;
           for (let k=0; k<tokens.length; k++) {
-            edits += scope==='brand' ? house[k] : Math.min(house[k],costs(titles[i].words,k));
+            edits += scope==='brand' ? house[k] : Math.min(house[k],costs(getTitle(i).words,k));
             if (edits>2) break;
           }
           if (edits<=1) {
@@ -318,9 +396,14 @@ const perfumeDiscovery = (() => {
           } else if (edits===2 && buckets[5].length<capacity) buckets[5].push(i);
         }
       }
-      // For an exact shop label, prefer the store profile over a homonym
-      // whose audience differs from the one printed on the product.
-      buckets[0].sort((a,b)=>Number(apple.has(rows[b][0]))-Number(apple.has(rows[a][0])));
+      // A complete name without a published concentration still outranks
+      // differently named flankers. Among exact names prefer the specified
+      // version, then a confirmed store product over a homonym.
+      function priority(i) {
+        const id = rows[i][0];
+        return (type && releases.get(id)===type ? 2 : 0) + Number(apple.has(id));
+      }
+      buckets[0].sort((a,b)=>priority(b)-priority(a));
       const unique = new Map();
       for (const index of buckets.flat()) {
         const id = rows[index][0];
