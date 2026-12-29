@@ -4,7 +4,7 @@
 // index live in a worker so local SKU search never waits on them.
 const perfumeDiscovery = (() => {
   if (typeof document === 'undefined') {
-    importScripts('./readings.js?v=11', './search.js?v=11');
+    importScripts('./readings.js?v=12', './search.js?v=12');
     let index;
     self.onmessage = async ({data}) => {
       const {id, raw, limit, scope, gold} = data;
@@ -26,7 +26,7 @@ const perfumeDiscovery = (() => {
   let nextId = 0;
   const pending = new Map();
   function start() {
-    const instance = new Worker('./discovery.js?v=11');
+    const instance = new Worker('./discovery.js?v=12');
     instance.onmessage = ({data}) => {
       const request = pending.get(data.id);
       if (!request) return;
@@ -55,7 +55,7 @@ const perfumeDiscovery = (() => {
 
   async function loadIndex() {
     async function data(file) {
-      const response = await fetch('./'+file+'?v=11');
+      const response = await fetch('./'+file+'?v=12');
       if (!response.ok) throw new Error(file);
       return response.json();
     }
@@ -96,11 +96,19 @@ const perfumeDiscovery = (() => {
     const firstShop = rows.length;
     const fromPath = new Set(shop.fromPath);
     const brandIds = new Map(brands.map((b,i)=>[b,i]));
+    const duplicates = new Set(), labelsSeen = new Set();
+    const labelOf = ([,brand,name,gender])=>normalize(brand+' '+name+' '+gender);
+    for (const record of shop.items) {
+      const label = labelOf(record);
+      if (labelsSeen.has(label)) duplicates.add(label);
+      labelsSeen.add(label);
+    }
     for (const [i,record] of shop.items.entries()) {
       const [ref,brand,name,gender,codes,matches,notes] = record;
       if (!brandIds.has(brand)) brandIds.set(brand,brands.push(brand)-1);
       const id = ref || 'gold-'+i;
-      apple.set(id,{matches,notes,gender,bySlug:fromPath.has(i)});
+      apple.set(id,{matches,notes,gender,bySlug:fromPath.has(i),
+        article:duplicates.has(labelOf(record)) ? codes[0] : undefined});
       for (const code of codes) article.set(String(code),rows.length);
       const origin = rows[lookup.get(ref)];
       rows.push([id,brandIds.get(brand),name,origin?.[3],gender,origin?.[5] || []]);
@@ -297,7 +305,7 @@ const perfumeDiscovery = (() => {
       const info = apple.get(id);
       const audience = info?.gender || gender;
       const ranked = info?.matches.length ? info.matches : matches;
-      return {id,brand:brands[house],name,year,gender:audience,apple:Boolean(info),bySlug:info?.bySlug,
+      return {id,brand:brands[house],name,year,gender:audience,apple:Boolean(info),bySlug:info?.bySlug,article:info?.article,
         matches:ranked.filter(([code])=>audience==='u' || code.endsWith('u') || code.endsWith(audience)),
         notes:info?.notes || []};
     }
@@ -365,7 +373,10 @@ const perfumeDiscovery = (() => {
       for (let j=0; j<count; j++) {
         const i=gold ? shopRows[j] : j;
         if (!compatible(i)) continue;
-        const score = rank(i);
+        // A probable sitemap hit without strength ("Light Blue") must
+        // not displace either the original or its confirmed EDT / EDP.
+        const match = rank(i);
+        const score = match>=0 && apple.get(rows[i][0])?.bySlug ? Math.max(match,2) : match;
         if (score<0 || buckets[score].length>=capacity) continue;
         buckets[score].push(i);
         total++;

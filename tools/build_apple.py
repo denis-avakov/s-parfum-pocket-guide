@@ -55,7 +55,47 @@ aliases = {'kilianparis':'bykilian','kilian':'bykilian','bvlgari':'bulgari',
     'leranenaunrealparfum':'leranena','bastille':'bastilleparfums','annayakeperfume':'annayake',
     'fiilitparfumduvoyage':'fiilit','stephanehumbertlucas':'stephanehumbertlucas777',
     'parliparfummission':'parliparfum','thameenlondon':'thameen',
-    'новаязаря':'новаязаряthenewdawn','khadlaj':'khadlajperfumes','verdii':'verdiifragrance'}
+    'новаязаря':'новаязаряthenewdawn','khadlaj':'khadlajperfumes','verdii':'verdiifragrance',
+    'rpparis':'rpparfums','label':'maisonlabel','sirparfumer':'sirparfumerdna2030',
+    'mondial':'mondial1908','haliky':'halikybeauty'}
+
+# Gold Apple sometimes puts a collection before the perfume name. These
+# prefixes are brand-specific and only tried after a full-title lookup.
+# Keep the shop's original title in the article index and in search.
+collections_by_brand={
+    'xerjoff':('jtc','devenoge','shootingstars'),
+    'maisonmartinmargiela':('replica',),
+    'kenzo':('lacollectionkenzomemori',),
+    'lanvin':('lesfleursdelanvin',),
+    'versace':('atelierversace','atelier'),
+    'gucci':('thealchemistsgarden','alchemistsgarden'),
+    'mugler':('lesexceptions',),
+    'cartier':('rivieresdecartier',),
+    'chopard':('gardenofkings','imperiale'),
+    'jomalonelondon':('cologneintense',),
+    'angelschlesser':('leseauxduninstant',),
+    'acquadiparma':('signaturesofthesun','signature','sig'),
+    'clivechristian':('addictivearts','crowncollection','anniversarycollection',
+                     'noblecollection','noblecollectionviiqueenanne'),
+    'geparlysparfums':('lesinfinis',),
+    'jardindeparfums':('papaverum','unique','whiteessentials'),
+    '12parfumeursfrancais':('familleroyale',),
+    'adidas':('vibes',),
+    'ajmal':('theuntoldstories',),
+    'brunobanani':('notforeverybody',),
+    'paglieri':('1876',),
+    'rubeus':('milano',),
+    'widian':('velvetcollection',),
+    'nichehouse':('leparisien','tobaccocollection','patchoulicollection','sapphirecollection'),
+    'rayhaan':('imperiacollection','theaquacollection','thewoodcollection','theleathercollection'),
+    'brocard':('cafegourmand','illusions'),
+    'dilisparfum':('bijou','essenceoftheworld','thegrowland','natureline','lostparadise','perfumersgardens'),
+    'parfumsconstantine':('selective','bohemia'),
+    'sergionero':('donna',),
+    'christinelavoisierparfums':('clutchcollection','memorieslab'),
+    'alanbray':('maison','gourmet'),
+    'youworld':('believeme','beyourself'),
+}
 @lru_cache(maxsize=100000)
 def key(t):
     return re.sub('[^a-zа-я0-9]','',unicodedata.normalize('NFKD',t.lower().replace('ё','е')).replace('æ','ae').replace('œ','oe'))
@@ -84,6 +124,14 @@ for ident,bi,n,year,g,links in ref['rows']:
     indexed[bk,nk].add(ident)
     if bk=='новаязаряthenewdawn' and ' (' in n:
         indexed[bk,key(n.split(' (')[0])].add(ident)
+        if translation:=re.fullmatch(r'[А-Яа-яЁё ,!-]+ \(([A-Za-z ]+)\)',n):
+            indexed[bk,key(translation[1])].add(ident)
+    if bk=='brocard':
+        # Russian and English labels are both included in a number of titles.
+        bilingual=re.fullmatch(r'([А-Яа-яЁё ,!-]+) [-–] [A-Za-z].*',n)
+        if bilingual: indexed[bk,key(bilingual[1])].add(ident)
+        translated=re.fullmatch(r'[A-Za-z].* \(([А-Яа-яЁё ,!-]+)\)',n)
+        if translated: indexed[bk,key(translated[1])].add(ident)
     if bk=='rosendomateuolfactiveexpressions':
         if match:=re.match(r'rosendomateu(no\d+)',nk):
             indexed[bk,match[1]].add(ident)
@@ -103,16 +151,42 @@ def split(label):
         b=' '.join(parts[:j])
         if key(b) in brands: return b,' '.join(parts[j:])
     return '', ''
+alternatives={
+    'gucci':{'gorgeousorchid':'floragorgeousorchid','gorgeousgardenia':'floragorgeousgardenia','gorgeousjasmine':'floragorgeousjasmine'},
+    'givenchy':{'irresistibleveryfloral':'irresistiblegivenchyveryfloral','gentlemansocietyeaudeparfum':'gentlemansociety'},
+    'versace':{'eaufraiche':'versacemaneaufraiche','dylanturquoise':'versacepourfemmedylanturquoise'},
+    'dolcegabbana':{'kpourhomme':'kbydolcegabbana'},
+    'amouage':{'honour43':'honour43woman','interlude53':'interlude53man',
+               'reflection45':'reflection45man','goldmen':'goldman'},
+    'ajmal':{'amazehim':'amazeformen','amazeher':'amazeforwomen'},
+    'lartisanparfumeur':{'venenum':'venenum32','33abyssae':'abyssae33','mirabilis':'mirabilis60',
+        'tenebrae':'tenebrae26','arcanarosa':'arcanarosa9','obscuratio':'obscuratio25',
+        'crepusculummirabile':'crepusculummirabile63'},
+    # Several Bon Parfumeur numbers have different releases. Match both the
+    # number and the French/English ingredient names, never the number alone.
+    'bonparfumeur':{
+        '104orangevertejacinthelierre':'104orangevertejacynthelierre',
+        '803embrunsgingembrepatchouli':'803seaspraygingerpatchouli',
+        '302ambreirissantal':'302amberirissandalwood',
+        '103fleurdetiarejasminhibiscus':'103tiareflowerjasminehibiscus',
+        '501pralinereglissepatchouli':'501pralinelicoricepatchouli',
+        '001fleurdorangerpetitgrainbergamote':'001orangeblossompetitgrainbergamot',
+        '203framboisevanillemure':'203raspberryvanillablackberry',
+        '603cuirencenstonka':'603cuirencensfevetonka',
+        '902armagnactabacblondcannelle':'902armagnacblondtobaccocinnamon',
+        '106rosedamascenadavanavanille':'106damascenarosedavanavanilla',
+        '801embrunscedrepamplemousse':'801seaspraycedargrapefruit',
+        '602poivrecedrepatchouli':'602peppercedarpatchouli',
+        '202melondeaugroseillejasmin':'202watermelonredcurrantjasmine',
+        '401cedrepruneconfitevanille':'401cedarcandiedplumvanilla',
+        '901muscadeamandepatchouli':'901nutmegalmondpatchouli',
+        '601vetivercedrebergamote':'601vetivercedarbergamot',
+        '101rosepoisdesenteurcedreblanc':'101rosesweetpeawhitecedar',
+    },
+}
 def identify(b,n):
     bk,nk=brand(b),key(re.sub(r'\brefillable$', '', n, flags=re.I))
     nk=re.sub('(?:refill|repack20[12][0-9]|perfumespray)$','',nk)
-    alternatives={
-        'gucci':{'gorgeousorchid':'floragorgeousorchid','gorgeousgardenia':'floragorgeousgardenia','gorgeousjasmine':'floragorgeousjasmine'},
-        'givenchy':{'irresistibleveryfloral':'irresistiblegivenchyveryfloral','gentlemansocietyeaudeparfum':'gentlemansociety'},
-        'versace':{'eaufraiche':'versacemaneaufraiche','dylanturquoise':'versacepourfemmedylanturquoise'},
-        'dolcegabbana':{'kpourhomme':'kbydolcegabbana'},
-        'bonparfumeur':{'104orangevertejacinthelierre':'104orangevertejacynthelierre'},
-    }
     nk=alternatives.get(bk,{}).get(nk,nk)
     matches=indexed.get((bk,nk),set())
     if not matches and bk=='hugoboss':
@@ -123,6 +197,24 @@ def identify(b,n):
         matches=indexed.get((bk,re.sub('^eaudeparfum|bykilian$','',nk)),set())
     if not matches and nk.startswith(bk):
         matches=indexed.get((bk,nk[len(bk):]),set())
+    if not matches:
+        variants={nk[len(prefix):] for prefix in collections_by_brand.get(bk,())
+                  if nk.startswith(prefix) and len(nk)>=len(prefix)+3}
+        if bk=='masquemilano' and (act:=re.fullmatch(r'[IV]+\.[IV]+\s+(.+)',n,re.I)):
+            variants.add(key(act[1]))
+        if bk=='dilisparfum':
+            classic=(re.fullmatch(r'(?:n?o)?(\d+)classiccollection',nk)
+                     or re.fullmatch(r'classiccollection(?:n?o)?(\d+)',nk))
+            if classic: variants.add('dilisclassiccollectionno'+classic[1])
+        if bk=='headspace': variants.add(nk+'headspace')
+        if bk=='bugattifashion': variants.add('bugatti'+nk)
+        if bk=='lacostefragrances' and nk.startswith('l1212'):
+            variants.add('eaudelacoste'+nk)
+        if bk=='giorgioarmani' and nk.startswith('prive'):
+            variants.add('armani'+nk)
+        if bk=='giorgioarmani' and nk.startswith('strongerwithyou'):
+            variants.add('emporioarmani'+nk)
+        matches={i for v in variants for i in indexed.get((bk,v),())}
     if len(matches)==1: return next(iter(matches))
 
 personal=re.compile(r'^(?:(?:парфюмерная|парфюмированная|туалетная|душистая|одеколонная) вода|(?:масляные |тв[её]рдые |концентрированные )?духи(?: концентрированные)?|одеколон|парфюм|экстракт духов) +',re.I)
@@ -248,6 +340,8 @@ def version(b,n,kind,gender):
 
 entries=[]
 descriptions={}
+unqualified={}
+
 def add(b,n,code,desc,source,gender='',kind=''):
     b,n=title(b.strip()),title(clean(n))
     if key(b) in ('hellokitty','чебурашка','cityfunny','disney','disneyprincess','frozen','barbie'): return
@@ -271,7 +365,15 @@ def merge(b,n,code,source,gender,kind):
         base,_,_=family(b,n,kind)
         audiences=known_genders[base,kind]
         if len(audiences)==1: gender=next(iter(audiences))
+    original_name=n
     base,kind,fid,n=version(b,n,kind,gender)
+    # Several releases in a family may all be titled simply "Парфюм".
+    # A product with no declared strength cannot inherit a different
+    # release's Fragrantica ID just because their titles match.
+    if code in unqualified and known_kinds[base]:
+        fid=None
+        kind='sku-'+unqualified[code]
+        n=original_name
     genders=known_genders[base,kind]
     separate={'w','m'}<=genders
     if separate and fid and idrow[fid][2]=='u': fid=None
@@ -292,7 +394,14 @@ for r in current:
     if r['notes']: direct_notes[code]=r['notes']
     if r['gender']: extra_gender[code]=r['gender']
 live_notes={}
+# The store sometimes calls the same perfume «Духи» for one volume
+# and «Парфюм» for another. Only join when the full profiles agree.
+def signature(row):
+    return brand(row.brand),key(row.name),row.gender,tuple(map(key,row.notes))
+parfums={signature(r) for r in live if r.kind=='parfum' and len(r.notes)>=3}
 for row in live:
+    if not row.kind and signature(row) in parfums:
+        row.kind='parfum'
     gender=row.gender
     # A size can be assigned to the wrong section (e.g. HOGGAR 50 ml).
     # Resolve a split listing only with a single matching reference.
@@ -301,6 +410,8 @@ for row in live:
         if ref_id and idrow[ref_id][2] in row.sections:
             gender=idrow[ref_id][2]
     for code in row.codes:
+        if not row.kind:
+            unqualified[code]=row.codes[0]
         if row.notes:
             live_notes[code]=row.notes
             direct_notes[code]=row.notes

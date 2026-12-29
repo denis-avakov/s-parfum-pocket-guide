@@ -376,7 +376,7 @@ function choice(original, selected) {
   button.type = 'button';
   button.dataset.id = original.id;
   button.setAttribute('aria-pressed',String(selected));
-  const subtitle = [original.brand,original.year,genders[original.gender],original.apple && !original.bySlug && 'Золотое Яблоко'].filter(Boolean).join(' · ');
+  const subtitle = [original.brand,original.year,genders[original.gender],original.article && 'арт. '+original.article,original.apple && !original.bySlug && 'Золотое Яблоко'].filter(Boolean).join(' · ');
   button.append(element('span','original-name',original.name),element('span','original-meta',subtitle));
   return button;
 }
@@ -523,8 +523,8 @@ clear.addEventListener('click', () => { query.value=''; render(); query.focus();
 async function load() {
   try {
     const [response,notes] = await Promise.all([
-      fetch('./catalog.json?v=11'),
-      fetch('./notes.json?v=11').then(r=>r.ok ? r.json() : {}).catch(()=>({}))
+      fetch('./catalog.json?v=12'),
+      fetch('./notes.json?v=12').then(r=>r.ok ? r.json() : {}).catch(()=>({}))
     ]);
     if (!response.ok) throw Error('catalog');
     const rows = await response.json();
