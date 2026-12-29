@@ -235,5 +235,20 @@ const perfumeFilters = (() => {
     commit(blank());
     open.focus({preventScroll:true});
   });
-  return {init,matches,active,noteSummary};
+  function snapshot() {
+    return {sex:[...applied.sex], notes:[...applied.notes], mode:applied.mode};
+  }
+
+  function restore(filter) {
+    commit({
+      sex:new Set(filter.sex.filter(key=>['w','m','u'].includes(key))),
+      notes:new Set(filter.notes.filter(key=>names.has(key))),
+      mode:filter.mode==='any' ? 'any' : 'all'
+    });
+  }
+
+  function labels(code) {
+    return [...(byCode.get(code) || [])].map(key=>names.get(key));
+  }
+  return {init,matches,active,noteSummary,snapshot,restore,labels};
 })();

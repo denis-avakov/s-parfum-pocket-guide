@@ -4,7 +4,7 @@
 // index live in a worker so local SKU search never waits on them.
 const perfumeDiscovery = (() => {
   if (typeof document === 'undefined') {
-    importScripts('./readings.js?v=16', './search.js?v=16');
+    importScripts('./readings.js?v=17', './search.js?v=17');
     let index;
     self.onmessage = async ({data}) => {
       const {id, raw, limit, scope, gold} = data;
@@ -26,7 +26,7 @@ const perfumeDiscovery = (() => {
   let nextId = 0;
   const pending = new Map();
   function start() {
-    const instance = new Worker('./discovery.js?v=16');
+    const instance = new Worker('./discovery.js?v=17');
     instance.onmessage = ({data}) => {
       const request = pending.get(data.id);
       if (!request) return;
@@ -55,7 +55,7 @@ const perfumeDiscovery = (() => {
 
   async function loadIndex() {
     async function data(file) {
-      const response = await fetch('./'+file+'?v=16');
+      const response = await fetch('./'+file+'?v=17');
       if (!response.ok) throw new Error(file);
       return response.json();
     }

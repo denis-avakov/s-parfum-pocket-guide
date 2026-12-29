@@ -186,6 +186,7 @@ function setHeart(button,code) {
   button.setAttribute('aria-label',(saved ? 'Убрать из избранного' : 'Добавить в избранное') + ' · ' + code);
 }
 function syncFavorites() {
+  comparison.sync();
   favoriteCount.textContent = favorites.size;
   if (onlyFavorites && !activeCode) {
     const term = perfumeSearch.request(query.value);
@@ -288,7 +289,11 @@ function card(r,hits) {
   });
   box.append(top,notes);
   const pyramid = perfumeFilters.noteSummary(r);
-  if (pyramid) box.append(pyramid);
+  if (pyramid) {
+    const actions = element('div','note-actions');
+    actions.append(pyramid,comparison.button(r.code));
+    box.append(actions);
+  }
   // Author descriptions and disputed comparisons belong with the notes.
   if (!r.profile && r.match) {
     const ref = element('p','ref');
@@ -414,6 +419,7 @@ function showOriginals(items, term, limit, selectedId) {
   if (selected.bySlug) discoveryStatus.textContent = 'Возможное совпадение. Проверьте бренд и версию.';
   else if (selected.corrected) discoveryStatus.textContent = 'Похожее написание. Проверьте название и версию.';
   else discoveryStatus.textContent = mode==='auto' && !isShopProduct(query.value) ? 'В каталоге совпадений нет. Подбор по оригиналу' : 'Оригинал';
+  recentSearch.found(selected,limit);
   const mainChoice = choice(selected,true);
   originals.append(mainChoice);
   showSuggestions(selected);
@@ -459,7 +465,7 @@ function showOriginals(items, term, limit, selectedId) {
   }
 }
 
-function searchOriginals(term) {
+function searchOriginals(term,replay) {
   originals.replaceChildren();
   suggestions.replaceChildren();
   if (!term.value) {
@@ -470,8 +476,9 @@ function searchOriginals(term) {
   discoveryStatus.textContent = 'Ищем оригинал…';
   searchTimer = setTimeout(async()=>{
     try {
-      const results = await perfumeDiscovery.find(term.value,9,term.scope,goldOnly.checked);
-      if (number===requestNumber) showOriginals(results,term,8);
+      const limit = replay?.limit || 8;
+      const results = await perfumeDiscovery.find(term.value,limit+1,term.scope,goldOnly.checked);
+      if (number===requestNumber) showOriginals(results,term,limit,replay?.id);
     } catch {
       if (number!==requestNumber) return;
       discoveryStatus.textContent = 'Справочник не загрузился. ';
@@ -502,6 +509,7 @@ catalogMode.addEventListener('click',()=>changeMode('catalog'));
 similarMode.addEventListener('click',()=>changeMode('similar'));
 
 function render() {
+  recentSearch.resetCandidate();
   const term = perfumeSearch.request(query.value);
   clearTimeout(searchTimer);
   requestNumber++;
@@ -523,11 +531,12 @@ function render() {
     empty.hidden = true;
     // The full reference can contain words that double as local selectors.
     const raw = query.value.trim();
-    searchOriginals(!isProduct && ['','brand','name'].includes(term.scope) ? term : {value:raw,scope:''});
+    searchOriginals(!isProduct && ['','brand','name'].includes(term.scope) ? term : {value:raw,scope:''},recentSearch.takeReplay());
     return;
   }
   cards.replaceChildren(...results.map(({r,hits})=>card(r,hits)));
   describeResults(term,results.length);
+  if (results.length && term.value) recentSearch.found();
 }
 query.addEventListener('input', () => {
   if (mode==='catalog') mode = 'auto';
@@ -539,8 +548,8 @@ clear.addEventListener('click', () => { query.value=''; render(); query.focus();
 async function load() {
   try {
     const [response,notes] = await Promise.all([
-      fetch('./catalog.json?v=16'),
-      fetch('./notes.json?v=16').then(r=>r.ok ? r.json() : {}).catch(()=>({}))
+      fetch('./catalog.json?v=17'),
+      fetch('./notes.json?v=17').then(r=>r.ok ? r.json() : {}).catch(()=>({}))
     ]);
     if (!response.ok) throw Error('catalog');
     const rows = await response.json();
@@ -558,6 +567,7 @@ async function load() {
     readFavorites();
     favoriteCount.textContent = favorites.size;
     favoriteFilter.disabled = false;
+    document.getElementById('recent-open').disabled = false;
     render();
   } catch {
     counter.textContent = 'Каталог не загрузился. ';

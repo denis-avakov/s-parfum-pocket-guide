@@ -8,18 +8,15 @@
 <link rel="icon" href="./icon-192.png" type="image/png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="stylesheet" href="./presentation.css?v=16">
-<link rel="stylesheet" href="./filters.css?v=16">
-<link rel="stylesheet" href="./offline.css?v=16">
+<link rel="stylesheet" href="./presentation.css?v=17">
+<link rel="stylesheet" href="./filters.css?v=17">
+<link rel="stylesheet" href="./selection.css?v=17">
+<link rel="stylesheet" href="./offline.css?v=17">
 </head>
 <body>
 <main>
 <header class="masthead">
-  <svg class="bottle" aria-hidden="true" width="39" height="44" viewBox="0 0 40 46" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M11 3h13l-2 6h-9zM14 9v5m7-5v5M10 14h15l6 6v18l-4 4H8l-4-4V20z"/>
-    <path fill="currentColor" fill-opacity=".12" d="M8 23h19v14H8z"/>
-    <path d="m16 24 1.5-4 1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5zM33 4v8m-4-4h8" fill="var(--bg)"/>
-  </svg>
+  <svg class="wordmark" width="39" height="44" viewBox="0 0 64 64" fill="currentColor" aria-hidden="true"><path d="M45.1 21C49 14 47 7.5 38.6 7.5 31 7.5 24.6 12 24 18c-.8 8.7 23.3 10.5 22.4 23.7C45.7 52 34.7 59 21.4 59 11 59 4 53.5 6.5 46.4c1.5-4 5.6-6.4 10.5-6.3-4.4 5.7-3.5 15.5 6 15.5 6.8 0 14.1-4.3 14.5-10.8.6-9.7-23.6-11.5-22.3-24.7C16.2 10.5 27.6 4.4 39 4.4c10.8 0 17.2 7 11.7 14.1-1.2 1.5-3.3 2.5-5.6 2.5Z"/><path d="M53 20c1.1 7.1 2.6 8.9 8.6 10-6 1.1-7.5 2.9-8.6 10-1-7.1-2.6-8.9-8.6-10 6-1.1 7.6-2.9 8.6-10Z"/></svg>
   <div class="brand">
     <h1>Шпаргалка <span>S Parfum</span></h1>
     <section class="offline" aria-label="Доступ без сети">
@@ -27,6 +24,9 @@
       <button type="button" id="update-ready" hidden>Открыть новую версию</button>
     </section>
   </div>
+  <button id="recent-open" type="button" aria-label="История поиска" title="История поиска" aria-haspopup="dialog" aria-controls="recent-dialog" disabled>
+    <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5v5h5M3.3 10A9 9 0 1 1 5 18M12 7v5l3.5 2"/></svg>
+  </button>
 </header>
 <div class="modes" role="group" aria-label="Режим поиска">
   <button type="button" id="catalog-mode" aria-pressed="true">Каталог</button>
@@ -91,10 +91,30 @@
 </section>
 <button class="back" type="button" hidden>← К результатам поиска</button><div id="cards"></div><p id="empty" class="empty" hidden>Совпадений нет. Попробуйте часть артикула или одно слово.</p>
 <div id="list-end" aria-hidden="true"></div>
+<aside id="compare-tray" aria-label="Выбрано для сравнения" hidden>
+  <div id="compare-selection"></div>
+  <span id="compare-tip" role="status">Выберите второй аромат</span>
+  <button type="button" id="compare-open" aria-haspopup="dialog" hidden>Сравнить</button>
+</aside>
 </main>
-<script defer src="./readings.js?v=16"></script>
-<script defer src="./search.js?v=16"></script>
-<script defer src="./discovery.js?v=16"></script>
-<script defer src="./filters.js?v=16"></script>
-<script defer src="./app.js?v=16"></script>
-<script defer src="./motion.js?v=16"></script><script defer src="./offline.js?v=16"></script></body></html>
+<dialog class="sheet" id="compare-dialog" aria-labelledby="compare-title">
+  <div class="filter-sheet">
+    <header><h2 id="compare-title">Сравнение ароматов</h2><button class="dismiss" aria-label="Закрыть сравнение" autofocus>×</button></header>
+    <div class="sheet-scroll" id="comparison"></div>
+    <footer><button id="compare-reset">Очистить сравнение</button></footer>
+  </div>
+</dialog>
+<dialog class="sheet" id="recent-dialog" aria-labelledby="recent-title">
+  <div class="filter-sheet">
+    <header><h2 id="recent-title">История поиска</h2><button class="dismiss" aria-label="Закрыть историю" autofocus>×</button></header>
+    <div class="sheet-scroll" id="recent-list"></div>
+    <footer><button id="recent-reset">Очистить историю</button></footer>
+  </div>
+</dialog>
+<script defer src="./readings.js?v=17"></script>
+<script defer src="./search.js?v=17"></script>
+<script defer src="./discovery.js?v=17"></script>
+<script defer src="./filters.js?v=17"></script>
+<script defer src="./selection.js?v=17"></script>
+<script defer src="./app.js?v=17"></script>
+<script defer src="./motion.js?v=17"></script><script defer src="./offline.js?v=17"></script></body></html>
