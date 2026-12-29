@@ -22,16 +22,25 @@ async function savedCount() {
 async function downloadRelease() {
   const saved = await savedCount();
   if (saved) return saved;
+  // Reuse large, unchanged catalogs on slow mobile connections. Only trust
+  // cached bytes that match this release's digest, just like network responses.
+  const keys = await caches.keys();
+  const last = keys.reverse().find(key=>key.startsWith(cachePrefix) && key!==release);
+  const previous = last && await caches.open(last);
+  async function valid(response,expected) {
+    if (!response?.ok) return false;
+    const body = await response.clone().arrayBuffer();
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',body));
+    return Array.from(digest,b=>b.toString(16).padStart(2,'0')).join('')===expected;
+  }
   // Validate all responses before committing the ready marker. A partial rollout
   // or interrupted transfer must never replace a working offline installation.
   const entries = await Promise.all(Object.entries(offlineFiles).map(async ([name, expected]) => {
     const url = at(name);
+    const prior = previous && await previous.match(url);
+    if (await valid(prior,expected)) return {name,url,response:prior};
     const response = await fetch(url, {cache:'reload', redirect:'error'});
-    if (!response.ok) throw new Error('Missing asset: ' + name);
-    const body = await response.clone().arrayBuffer();
-    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', body));
-    const hash = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
-    if (hash !== expected) throw new Error('Incomplete release: ' + name);
+    if (!await valid(response,expected)) throw new Error('Incomplete release: ' + name);
     return {name, url, response};
   }));
   const catalog = await entries.find(entry => entry.name === 'catalog.json').response.clone().json();
@@ -50,15 +59,16 @@ function ensureRelease() {
 }
 
 self.addEventListener('install', event => {
-  // Updated workers wait until tabs on the previous version have closed.
-  event.waitUntil(ensureRelease());
+  // Telegram may keep a hidden webview alive. Never wait for every tab to
+  // close, but only take over when the complete offline copy is ready.
+  event.waitUntil(ensureRelease().then(()=>self.skipWaiting()));
 });
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     await ensureRelease();
+    await self.clients.claim();
     const previous = (await caches.keys()).filter(name => name.startsWith(cachePrefix) && name !== release);
     await Promise.all(previous.map(name => caches.delete(name)));
-    await self.clients.claim();
   })());
 });
 self.addEventListener('fetch', event => {

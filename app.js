@@ -539,8 +539,8 @@ clear.addEventListener('click', () => { query.value=''; render(); query.focus();
 async function load() {
   try {
     const [response,notes] = await Promise.all([
-      fetch('./catalog.json?v=14'),
-      fetch('./notes.json?v=14').then(r=>r.ok ? r.json() : {}).catch(()=>({}))
+      fetch('./catalog.json?v=15'),
+      fetch('./notes.json?v=15').then(r=>r.ok ? r.json() : {}).catch(()=>({}))
     ]);
     if (!response.ok) throw Error('catalog');
     const rows = await response.json();

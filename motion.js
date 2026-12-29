@@ -21,6 +21,10 @@ for (const [previous,toolbar] of [['.modes','.search'],['.masthead','.back'],['#
   watcher.observe(area);
 }
 
+new IntersectionObserver(([entry])=>{
+  document.body.classList.toggle('more-below',!entry.isIntersecting);
+}).observe(document.getElementById('list-end'));
+
 // Content can shrink without a scroll event when a note or a chip is removed.
 function scrollEdges(node,horizontal) {
   function update() {

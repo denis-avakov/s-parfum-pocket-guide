@@ -42,7 +42,7 @@
   padding: 0 var(--gutter) 15px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  scroll-padding-block: 76px 22px;
+  scroll-padding-block: 96px 44px;
   min-height: 0;
 }
 #filter-help { margin: -3px 0 12px; color: var(--muted); font-size: 0.8125rem; }
@@ -118,11 +118,11 @@
   -webkit-mask-image: var(--mask);
   mask-image: var(--mask);
 }
-#filter-tags { --axis: to right; scroll-padding-inline: 20px; }
-#filter-tags.before { --start: 18px; }
-#filter-tags.after { --end: 20px; }
-.filter-scroll.before { --start: 12px; }
-.filter-scroll.after { --end: 24px; }
+#filter-tags { --axis: to right; scroll-padding-inline: 32px; }
+#filter-tags.before { --start: 30px; }
+#filter-tags.after { --end: 30px; }
+.filter-scroll.before { --start: 18px; }
+.filter-scroll.after { --end: 42px; }
 #filter-sex button[aria-pressed=true] { background: var(--accent); color: var(--on-accent); }
 #filter-notes .note-option { font-variant-numeric: tabular-nums; }
 
@@ -132,7 +132,7 @@
   content: "";
   position: absolute;
   inset: 100% 0 auto;
-  height: 16px;
+  height: 26px;
   pointer-events: none;
   background: linear-gradient(var(--paper),transparent);
 }

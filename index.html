@@ -7,9 +7,9 @@
 <link rel="icon" href="./icon-192.png" type="image/png">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="stylesheet" href="./presentation.css?v=14">
-<link rel="stylesheet" href="./filters.css?v=14">
-<link rel="stylesheet" href="./offline.css?v=14">
+<link rel="stylesheet" href="./presentation.css?v=15">
+<link rel="stylesheet" href="./filters.css?v=15">
+<link rel="stylesheet" href="./offline.css?v=15">
 </head>
 <body>
 <main>
@@ -23,6 +23,7 @@
     <h1>Шпаргалка <span>S Parfum</span></h1>
 <section class="offline" aria-label="Доступ без сети">
 <p id="offline-status" role="status"></p>
+<button type="button" id="update-ready" hidden>Открыть новую версию</button>
 </section>
   </div>
   <button id="info-open" type="button" aria-label="О шпаргалке" aria-haspopup="dialog" aria-controls="info">
@@ -90,10 +91,14 @@
   <div id="originals"></div>
   <div id="suggestions"></div>
 </section>
-<button class="back" type="button" hidden>← К результатам поиска</button><div id="cards"></div><p id="empty" class="empty" hidden>Совпадений нет. Попробуйте часть артикула или одно слово.</p></main>
+<button class="back" type="button" hidden>← К результатам поиска</button><div id="cards"></div><p id="empty" class="empty" hidden>Совпадений нет. Попробуйте часть артикула или одно слово.</p>
+<div id="list-end" aria-hidden="true"></div>
+</main>
 <dialog id="info" aria-labelledby="info-heading">
   <header><h2 id="info-heading">О шпаргалке</h2><form method="dialog"><button type="submit" aria-label="Закрыть" autofocus>×</button></form></header>
   <div class="info-body">
+    <button id="check-update" type="button">Проверить обновления</button>
+    <p id="update-result" role="status"></p>
     <h3>Поиск</h3>
     <p>В каталоге ищите по артикулу, названию или ассоциации. Запрос «кожа акк» ищет кожу среди трёх главных аккордов.</p>
     <p>Чтобы подобрать похожий аромат, введите название оригинала, артикул или ссылку из «Золотого Яблока». Наличие в магазине не проверяется.</p>
@@ -102,9 +107,9 @@
     <p>Данные магазина и архивов · <a href="https://goldapple.ru/parfjumerija" target="_blank" rel="noopener noreferrer">Золотое Яблоко</a>, <a target="_blank" rel="noopener noreferrer" href="https://github.com/kasyan1337/Web_scrapping_gold_apple">kasyan1337</a>, <a target="_blank" rel="noopener noreferrer" href="https://github.com/RMaximoff/gascrapper">RMaximoff</a>, <a target="_blank" rel="noopener noreferrer" href="https://github.com/ZotovDenis/goldapple_parser">ZotovDenis</a>.</p>
   </div>
 </dialog>
-<script defer src="./readings.js?v=14"></script>
-<script defer src="./search.js?v=14"></script>
-<script defer src="./discovery.js?v=14"></script>
-<script defer src="./filters.js?v=14"></script>
-<script defer src="./app.js?v=14"></script>
-<script defer src="./motion.js?v=4"></script><script defer src="./offline.js?v=14"></script></body></html>
+<script defer src="./readings.js?v=15"></script>
+<script defer src="./search.js?v=15"></script>
+<script defer src="./discovery.js?v=15"></script>
+<script defer src="./filters.js?v=15"></script>
+<script defer src="./app.js?v=15"></script>
+<script defer src="./motion.js?v=4"></script><script defer src="./offline.js?v=15"></script></body></html>
