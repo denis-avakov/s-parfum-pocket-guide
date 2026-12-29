@@ -2,7 +2,3 @@
 #offline-status:empty { display: none; }
 
 #update-ready { min-height: 40px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-#check-update { min-height: 44px; background: var(--wash); color: var(--accent); padding: 8px 16px; border-radius: 12px; font-weight: 600; }
-#check-update:disabled { cursor: wait; }
-#update-result { color: var(--muted); font-size: .875rem; }
-#update-result:empty { display: none; }

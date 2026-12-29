@@ -7,10 +7,6 @@ document.addEventListener('keydown', () => {
   delete document.documentElement.dataset.pointerInput;
 }, true);
 
-const info = document.getElementById('info');
-document.getElementById('info-open').addEventListener('click',()=>info.showModal());
-info.addEventListener('click',event=>{ if (event.target===info) info.close(); });
-
 // Show a soft edge only once content moves behind the toolbar.
 for (const [previous,toolbar] of [['.modes','.search'],['.masthead','.back'],['#filter-logic','.filter-find']]) {
   const bar = document.querySelector(toolbar);

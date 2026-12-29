@@ -66,7 +66,7 @@ h3 { font-size: .9375rem; line-height: 1.3; font-weight: 600; }
 .brand { flex: 1; min-width: 0; }
 h1 { font: 500 clamp(1.4rem,6.7vw,1.875rem)/1.12 var(--serif); letter-spacing: -.02em; }
 h1 span { white-space: nowrap; }
-#info-open, .clear, .favorite, #info header button, #filter-close {
+.clear, .favorite, #filter-close {
   display: grid;
   place-items: center;
   width: 44px;
@@ -74,7 +74,6 @@ h1 span { white-space: nowrap; }
   flex: none;
   border-radius: 50%;
 }
-#info-open { margin-inline-end: -9px; color: var(--muted); }
 .modes {
   display: grid;
   grid-template-columns: 4fr 5fr;
@@ -305,13 +304,6 @@ details[open] > summary::before { transform: rotate(45deg) translate(-1px,-1px);
 dialog { background: var(--paper); color: var(--ink); border: 0; padding: 0; overscroll-behavior: contain; }
 dialog::backdrop { background: rgb(26 14 23 / 44%); }
 html:has(dialog[open]) { overflow: hidden; }
-#info { width: min(90%,440px); border-radius: 20px; max-height: 86dvh; }
-#info header { display: flex; align-items: center; justify-content: space-between; background: var(--paper); position: sticky; top: 0; padding: 8px 12px 8px 20px; border-bottom: 1px solid var(--line); }
-#info header button { font-size: 1.5rem; }
-#info h2 { font: 600 1.375rem/1.2 var(--serif); }
-.info-body { padding: 16px 20px; font-size: .9375rem; overflow-wrap: anywhere; }
-.info-body p { margin-top: 8px; }
-.info-body h3:not(:first-child) { margin-top: 18px; }
 
 @media (max-width: 470px) {
   #filters-open { justify-content: center; width: 48px; padding: 0; }
@@ -321,7 +313,6 @@ html:has(dialog[open]) { overflow: hidden; }
 @media (max-width: 365px) {
   .bottle { width: 29px; }
   .masthead, .top { gap: 8px; }
-  .brand { margin-inline-end: -6px; }
   .modes button, #favorites, #count { font-size: .8125rem; }
   #favorites { padding-inline: 5px; }
   .field { padding-inline-start: 10px; gap: 5px; }
@@ -329,12 +320,12 @@ html:has(dialog[open]) { overflow: hidden; }
 }
 @media (hover: hover) and (pointer: fine) {
   #favorites[aria-pressed=false]:hover,
-  .favorite:hover, #info-open:hover, #filters-open:not(.applied):hover, .jump:hover, #suggestions .jump:hover, .original-list button:hover { background: var(--wash); }
+  .favorite:hover, #filters-open:not(.applied):hover, .jump:hover, #suggestions .jump:hover, .original-list button:hover { background: var(--wash); }
   .modes button[aria-pressed=false]:hover { background: var(--tint); }
   .name a:hover, .source:hover, summary:hover { text-decoration: underline; text-underline-offset: .2em; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  html[data-pointer-input] :is(.jump, .clear, .favorite, #favorites, #filters-open, #info-open, .modes button, #filter-dialog button, #filter-tags button) { transition: transform 150ms var(--ease-out); }
-  html[data-pointer-input] :is(.jump, .clear, .favorite, #favorites, #filters-open, #info-open, .modes button, #filter-dialog button, #filter-tags button):not(:disabled):active { transform: scale(.96); }
+  html[data-pointer-input] :is(.jump, .clear, .favorite, #favorites, #filters-open, .modes button, #filter-dialog button, #filter-tags button) { transition: transform 150ms var(--ease-out); }
+  html[data-pointer-input] :is(.jump, .clear, .favorite, #favorites, #filters-open, .modes button, #filter-dialog button, #filter-tags button):not(:disabled):active { transform: scale(.96); }
   html[data-pointer-input] summary::before { transition: transform 150ms var(--ease-out); }
 }

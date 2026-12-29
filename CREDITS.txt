@@ -1,0 +1,12 @@
+Данные о парфюмерии
+
+Le Decanteur · Fragrantica Perfumes, версия 3
+https://www.kaggle.com/datasets/ledecanteur/fragrantica-perfumes/versions/3
+CC BY-NC-SA 4.0 · https://creativecommons.org/licenses/by-nc-sa/4.0/
+Данные переработаны для поиска, сопоставления ароматов и подбора рекомендаций.
+
+Золотое Яблоко · https://goldapple.ru/parfjumerija
+Архивные выгрузки
+https://github.com/kasyan1337/Web_scrapping_gold_apple
+https://github.com/RMaximoff/gascrapper
+https://github.com/ZotovDenis/goldapple_parser
