@@ -76,12 +76,15 @@ h1 span { white-space: nowrap; }
 }
 .modes {
   display: grid;
-  grid-template-columns: 4fr 5fr;
+  position: relative;
+  --tab-gap: 6px;
+  gap: var(--tab-gap);
+  grid-template-columns: minmax(0,4fr) minmax(0,5fr);
   padding: 4px;
   border-radius: 16px;
   background: var(--wash);
 }
-.modes button {
+.modes button, .mode-indicator span {
   border-radius: 12px;
   min-height: 42px;
   padding: 5px;
@@ -259,7 +262,7 @@ summary::before, .jump[data-to]::after {
   transform: rotate(-45deg);
   margin-inline: 1px 3px;
 }
-details[open] > summary::before { transform: rotate(45deg) translate(-1px,-1px); }
+details[open]:not(.folding,.preparing) > summary::before { transform: rotate(45deg) translate(-1px,-1px); }
 .note-summary p { color: var(--muted); font-size: .875rem; margin: 0 0 8px; }
 .related { border-top: 1px solid var(--line); margin-top: 5px; padding-top: 5px; }
 .related h3 { margin: 9px 0 10px; }
@@ -313,7 +316,7 @@ html:has(dialog[open]) { overflow: hidden; }
 @media (max-width: 365px) {
   .wordmark { width: 29px; }
   .masthead, .top { gap: 8px; }
-  .modes button, #favorites, #count { font-size: .8125rem; }
+  .modes button, .mode-indicator span, #favorites, #count { font-size: .8125rem; }
   #favorites { padding-inline: 5px; }
   .field { padding-inline-start: 10px; gap: 5px; }
   .name { font-size: 1.25rem; }
@@ -321,11 +324,6 @@ html:has(dialog[open]) { overflow: hidden; }
 @media (hover: hover) and (pointer: fine) {
   #favorites[aria-pressed=false]:hover,
   .favorite:hover, #filters-open:not(.applied):hover, .jump:hover, #suggestions .jump:hover, .original-list button:hover { background: var(--wash); }
-  .modes button[aria-pressed=false]:hover { background: var(--tint); }
+  .modes button[aria-pressed=false]:hover::before { opacity: 1; }
   .name a:hover, .source:hover, summary:hover { text-decoration: underline; text-underline-offset: .2em; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  html[data-pointer-input] :is(.jump, .clear, .favorite, #favorites, #filters-open, .modes button, #filter-dialog button, #filter-tags button) { transition: transform 150ms var(--ease-out); }
-  html[data-pointer-input] :is(.jump, .clear, .favorite, #favorites, #filters-open, .modes button, #filter-dialog button, #filter-tags button):not(:disabled):active { transform: scale(.96); }
-  html[data-pointer-input] summary::before { transition: transform 150ms var(--ease-out); }
 }

@@ -1,0 +1,102 @@
+:root {
+  --ease-in-out: cubic-bezier(.77,0,.175,1);
+  --ease-drawer: cubic-bezier(.32,.72,0,1);
+  --press: 150ms;
+  --disclosure: 200ms;
+  --sheet: 250ms;
+}
+
+/* A single moving clip keeps the label and its background in sync. */
+.modes button { position: relative; isolation: isolate; }
+.modes button::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--tint);
+  opacity: 0;
+  transition: opacity var(--press) ease;
+}
+.modes.enhanced button { background: none; color: var(--muted); box-shadow: none; }
+.mode-indicator {
+  position: absolute;
+  inset: 4px;
+  display: grid;
+  grid-template-columns: inherit;
+  gap: inherit;
+  pointer-events: none;
+  user-select: none;
+  background: var(--accent);
+  --first: calc((100% - var(--tab-gap)) * 4 / 9);
+  clip-path: inset(0 calc(100% - var(--first)) 0 0 round 12px);
+}
+.mode-indicator span {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  color: var(--on-accent);
+}
+#similar-mode[aria-pressed=true] ~ .mode-indicator {
+  clip-path: inset(0 0 0 calc(var(--first) + var(--tab-gap)) round 12px);
+}
+
+details.unfolding, details.folding { overflow: hidden; }
+details.folding > :not(summary), details.preparing > :not(summary) { opacity: 0; }
+html[data-pointer-input] :is(.search,.back,.filter-find)::after { transition: opacity var(--press) ease; }
+html[data-pointer-input] .back:active { opacity: .8; }
+
+/* Keep the native dialog lifecycle, focus return and escape handling. */
+@supports (transition-behavior: allow-discrete) {
+  html[data-pointer-input] :is(dialog,#compare-tray),
+  html[data-pointer-input] dialog::backdrop {
+    transition: opacity var(--sheet) var(--ease-out),
+                display var(--sheet) allow-discrete,
+                overlay var(--sheet) allow-discrete;
+  }
+  dialog:not([open]), dialog:not([open])::backdrop, #compare-tray[hidden] {
+    opacity: 0;
+    pointer-events: none;
+  }
+  @starting-style {
+    dialog[open], dialog[open]::backdrop, #compare-tray:not([hidden]) { opacity: 0; }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-tab-input] .mode-indicator { transition: clip-path var(--disclosure) var(--ease-in-out); }
+  html[data-pointer-input] :is(button:not(.back),.jump,.code) {
+    transition: transform var(--press) var(--ease-out);
+  }
+  html[data-pointer-input] summary::before,
+  html[data-pointer-input] .favorite svg { transition: transform var(--press) var(--ease-out); }
+  .favorite[aria-pressed=true] svg { transform: scale(1.05); }
+  html[data-pointer-input] :is(button:not(.back),.jump,.code):not(:disabled):active {
+    transform: scale(.97);
+  }
+  html[data-pointer-input] .modes.enhanced [aria-pressed=true]:active { transform: none; }
+  details.unfolding, details.folding { transition: height var(--disclosure) var(--ease-out); }
+  :is(.folding,.unfolding) > :not(summary) { transition: opacity var(--disclosure) var(--ease-out); }
+
+  @supports (transition-behavior: allow-discrete) {
+    html[data-pointer-input] :is(dialog,#compare-tray) {
+      transition: opacity var(--sheet) var(--ease-out),
+                  transform var(--sheet) var(--ease-drawer),
+                  display var(--sheet) allow-discrete,
+                  overlay var(--sheet) allow-discrete;
+    }
+    /* A full-height sheet only moves by one gutter, keeping actions in reach. */
+    dialog:not([open]) { transform: translateY(var(--gutter)); }
+    #compare-tray[hidden] { transform: translateY(100%); }
+    @starting-style {
+      dialog[open] { transform: translateY(var(--gutter)); }
+      #compare-tray:not([hidden]) { transform: translateY(100%); }
+    }
+    @media (min-width: 550px) and (min-height: 540px) {
+      html[data-pointer-input] dialog {
+        transition-timing-function: var(--ease-out),var(--ease-out),linear,linear;
+      }
+      dialog:not([open]) { transform: scale(.96); }
+      @starting-style { dialog[open] { transform: scale(.96); } }
+    }
+  }
+}

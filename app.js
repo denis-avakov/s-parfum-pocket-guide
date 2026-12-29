@@ -432,7 +432,7 @@ function showOriginals(items, term, limit, selectedId) {
   const list = element('div','original-list');
   alternatives.append(summary,list);
   originals.append(alternatives);
-  mainChoice.addEventListener('click',()=>{ alternatives.open = !alternatives.open; });
+  mainChoice.addEventListener('click',event=>toggleDisclosure(alternatives,event));
   for (const item of items.slice(0,limit)) {
     if (item===selected) continue;
     const option = choice(item,false);
@@ -548,8 +548,8 @@ clear.addEventListener('click', () => { query.value=''; render(); query.focus();
 async function load() {
   try {
     const [response,notes] = await Promise.all([
-      fetch('./catalog.json?v=17'),
-      fetch('./notes.json?v=17').then(r=>r.ok ? r.json() : {}).catch(()=>({}))
+      fetch('./catalog.json?v=18'),
+      fetch('./notes.json?v=18').then(r=>r.ok ? r.json() : {}).catch(()=>({}))
     ]);
     if (!response.ok) throw Error('catalog');
     const rows = await response.json();

@@ -50,7 +50,9 @@ const comparison = (() => {
 
   function update() {
     sync();
-    tray.hidden = !selected.size;
+    // Keep the outgoing selection intact until the tray finishes fading out.
+    tray.inert = tray.hidden = !selected.size;
+    if (tray.hidden) return;
     open.hidden = selected.size!==2;
     tip.hidden = !open.hidden;
     chips.replaceChildren();
@@ -60,7 +62,7 @@ const comparison = (() => {
       chip.addEventListener('click',()=>{
         selected.delete(code);
         update();
-        if (chips.firstChild) chips.firstChild.focus({preventScroll:true});
+        if (selected.size) chips.firstChild.focus({preventScroll:true});
         else focusCatalog();
       });
       chips.append(chip);
@@ -103,7 +105,7 @@ const comparison = (() => {
     dialog.close();
     selected.clear();
     update();
-    if (document.activeElement===document.body) focusCatalog();
+    if (tray.contains(document.activeElement) || document.activeElement===document.body) focusCatalog();
   });
   return {button,sync};
 })();

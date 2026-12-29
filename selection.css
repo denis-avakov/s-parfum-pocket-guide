@@ -124,7 +124,3 @@ main:has(#compare-tray:not([hidden])) { padding-bottom: calc(110px + env(safe-ar
   :is(#recent-open,.dismiss,.remove-recent):hover { background: var(--wash); }
   :is(.compare-add,.repeat):hover { text-decoration: underline; }
 }
-@media (prefers-reduced-motion: no-preference) {
-  html[data-pointer-input] :is(#recent-open,.compare-add,#compare-tray button,.sheet button) { transition: transform 150ms var(--ease-out); }
-  html[data-pointer-input] :is(#recent-open,.compare-add,#compare-tray button,.sheet button):active { transform: scale(.97); }
-}
