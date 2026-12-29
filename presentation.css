@@ -172,3 +172,6 @@ mark {
 @media (hover: hover) and (pointer: fine) {
   #suggestions .jump:hover, .original-list button:hover { background: var(--wash); }
 }
+.apple-option { display: flex; gap: 9px; align-items: center; min-height: 44px; color: var(--accent); cursor: pointer; font-size: 15px; }
+#gold-only { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+details.attribution summary { display: flex; align-items: center; min-height: 36px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }

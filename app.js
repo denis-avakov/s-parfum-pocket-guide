@@ -14,6 +14,7 @@ const favoritePrefix = 's-parfum:favorite:';
 const favorites = new Set();
 let onlyFavorites = false;
 let catalog = [];
+let notesByCode = {};
 let byCode = new Map();
 let activeCode = '';
 let savedScroll = 0;
@@ -273,6 +274,8 @@ function card(r,hits) {
     perfumeSearch.paint(notes,v,hits);
   });
   box.append(top,notes);
+  const pyramid = perfumeFilters.noteSummary(r);
+  if (pyramid) box.append(pyramid);
   // Author descriptions and disputed comparisons belong with the notes.
   if (!r.profile && r.match) {
     const ref = element('p','ref');
@@ -289,10 +292,11 @@ function card(r,hits) {
   if (profile) box.append(profile);
   return box;
 }
-function matchingRows(term) {
+function matchingRows(term,skipFilters=false) {
   const results = [];
   for (const r of catalog) {
     if (onlyFavorites && !favorites.has(r.code)) continue;
+    if (!skipFilters && !perfumeFilters.matches(r)) continue;
     const result=perfumeSearch.match(r.searchFields,term);
     if (result) results.push({r,...result});
   }
@@ -310,6 +314,8 @@ function describeResults(term,count) {
 const catalogMode = document.querySelector('#catalog-mode');
 const similarMode = document.querySelector('#similar-mode');
 const discover = document.querySelector('#discover');
+const goldOnly = document.querySelector('#gold-only');
+goldOnly.addEventListener('change',()=>{ mode='similar'; render(); });
 const discoveryStatus = document.querySelector('#discovery-status');
 const originals = document.querySelector('#originals');
 const suggestions = document.querySelector('#suggestions');
@@ -326,11 +332,24 @@ const matchLabels = {
 };
 const genders = {w:'женский', m:'мужской', u:'унисекс'};
 
+function manualSelection() {
+  const manual = element('button','jump','Подобрать по нотам');
+  manual.type='button';
+  manual.addEventListener('click',()=>{
+    query.value = '';
+    changeMode('catalog');
+    query.blur();
+    document.getElementById('filters-open').click();
+  });
+  return manual;
+}
+
 function showSuggestions(original) {
   suggestions.replaceChildren();
   const matches = original.matches.filter(([code])=>byCode.has(code));
   if (!matches.length) {
-    suggestions.append(element('p','no-match','В каталоге нет достаточно близких ароматов. Попробуйте другую версию.'));
+    suggestions.append(element('p','no-match','Недостаточно данных для уверенного подбора. Проверьте версию или подберите аромат по знакомым нотам.'));
+    suggestions.append(manualSelection());
     return;
   }
   const exact = matches[0][1] === 'exact';
@@ -341,7 +360,12 @@ function showSuggestions(original) {
     button.type = 'button';
     button.dataset.to = code;
     button.append(element('span','jump-title',code + ' · ' + target.heading));
-    if (!exact) button.append(element('span','jump-destination',matchLabels[reason]));
+    if (!exact) {
+      const label = reason==='notes'
+        ? 'Общие ноты · '+original.notes.filter(n=>notesByCode[code]?.includes(n)).join(', ')
+        : matchLabels[reason];
+      button.append(element('span','jump-destination',label));
+    }
     button.addEventListener('click',()=>openCard(target,button));
     suggestions.append(button);
   }
@@ -352,7 +376,7 @@ function choice(original, selected) {
   button.type = 'button';
   button.dataset.id = original.id;
   button.setAttribute('aria-pressed',String(selected));
-  const subtitle = [original.brand,original.year,genders[original.gender]].filter(Boolean).join(' · ');
+  const subtitle = [original.brand,original.year,genders[original.gender],original.apple && !original.bySlug && 'Золотое Яблоко'].filter(Boolean).join(' · ');
   button.append(element('span','original-name',original.name),element('span','original-meta',subtitle));
   return button;
 }
@@ -363,9 +387,18 @@ function showOriginals(items, term, limit, selectedId) {
   suggestions.replaceChildren();
   if (!selected) {
     discoveryStatus.textContent = 'Оригинал не найден. Попробуйте указать бренд или часть названия.';
+    if (goldOnly.checked) {
+      const reset = element('button','jump','Искать во всей базе ароматов');
+      reset.type='button';
+      reset.addEventListener('click',()=>{goldOnly.checked=false; render();});
+      suggestions.append(reset);
+    }
+    suggestions.append(manualSelection());
     return;
   }
-  discoveryStatus.textContent = mode==='auto' ? 'В каталоге совпадений нет. Подбор по оригиналу' : 'Оригинал';
+  if (selected.bySlug) discoveryStatus.textContent = 'Возможное совпадение по ссылке. Проверьте бренд и версию.';
+  else if (selected.corrected) discoveryStatus.textContent = 'Похожее написание. Проверьте название и версию.';
+  else discoveryStatus.textContent = mode==='auto' ? 'В каталоге совпадений нет. Подбор по оригиналу' : 'Оригинал';
   const mainChoice = choice(selected,true);
   originals.append(mainChoice);
   showSuggestions(selected);
@@ -396,7 +429,7 @@ function showOriginals(items, term, limit, selectedId) {
       more.disabled = true;
       const number = requestNumber;
       try {
-        const next = await perfumeDiscovery.find(term.value,limit+21,term.scope);
+        const next = await perfumeDiscovery.find(term.value,limit+21,term.scope,goldOnly.checked);
         if (number!==requestNumber || !more.isConnected) return;
         showOriginals(next,term,limit+20,selected.id);
         const details = originals.querySelector('details');
@@ -415,14 +448,14 @@ function searchOriginals(term) {
   originals.replaceChildren();
   suggestions.replaceChildren();
   if (!term.value) {
-    discoveryStatus.textContent = 'Введите название оригинала, например «Prada Paradoxe» или «Кирке».';
+    discoveryStatus.textContent = 'Введите название аромата, ссылку или артикул из «Золотого Яблока».';
     return;
   }
   const number = requestNumber;
   discoveryStatus.textContent = 'Ищем оригинал…';
   searchTimer = setTimeout(async()=>{
     try {
-      const results = await perfumeDiscovery.find(term.value,9,term.scope);
+      const results = await perfumeDiscovery.find(term.value,9,term.scope,goldOnly.checked);
       if (number===requestNumber) showOriginals(results,term,8);
     } catch {
       if (number!==requestNumber) return;
@@ -438,6 +471,7 @@ function searchOriginals(term) {
 function changeMode(next) {
   const term = perfumeSearch.request(query.value);
   if (next==='similar' && ['accord','association','code'].includes(term.scope)) query.value = '';
+  if (next==='catalog') goldOnly.checked = false;
   mode = next;
   onlyFavorites = false;
   favoriteFilter.setAttribute('aria-pressed','false');
@@ -453,7 +487,7 @@ function render() {
   clearTimeout(searchTimer);
   requestNumber++;
   const results = mode==='similar' ? [] : matchingRows(term);
-  const auto = mode==='auto' && !onlyFavorites && ['','brand','name'].includes(term.scope) &&
+  const auto = mode==='auto' && !onlyFavorites && !perfumeFilters.active() && ['','brand','name'].includes(term.scope) &&
     !results.length && term.value.length>=3 &&
     !/^[a-zа-я]{1,2}\d+[mwu]?$/iu.test(term.code);
   showingOriginals = mode==='similar' || auto;
@@ -461,13 +495,15 @@ function render() {
   catalogMode.setAttribute('aria-pressed',String(!showingOriginals));
   discover.hidden = !showingOriginals;
   counter.parentElement.hidden = showingOriginals;
-  query.placeholder = showingOriginals ? 'Бренд или название оригинала' : catalogPlaceholder;
+  query.placeholder = showingOriginals ? (goldOnly.checked ? 'Название, артикул или ссылка' : 'Бренд или название оригинала') : catalogPlaceholder;
   clear.hidden = !query.value;
   if (showingOriginals) {
     cards.replaceChildren();
     empty.hidden = true;
     // The full reference can contain words that double as local selectors.
-    searchOriginals(['','brand','name'].includes(term.scope) ? term : {value:query.value.trim(),scope:''});
+    const raw = query.value.trim();
+    const isProduct = /goldapple\.ru\/|^\d{6,}$/i.test(raw);
+    searchOriginals(!isProduct && ['','brand','name'].includes(term.scope) ? term : {value:raw,scope:''});
     return;
   }
   cards.replaceChildren(...results.map(({r,hits})=>card(r,hits)));
@@ -482,7 +518,10 @@ query.addEventListener('keydown', event => { if (event.key === 'Enter') query.bl
 clear.addEventListener('click', () => { query.value=''; render(); query.focus(); window.scrollTo(0,0); });
 async function load() {
   try {
-    const response = await fetch('./catalog.json?v=8');
+    const [response,notes] = await Promise.all([
+      fetch('./catalog.json?v=9'),
+      fetch('./notes.json?v=9').then(r=>r.ok ? r.json() : {}).catch(()=>({}))
+    ]);
     if (!response.ok) throw Error('catalog');
     const rows = await response.json();
     catalog = rows.map(r => {
@@ -491,6 +530,11 @@ async function load() {
       return {...r,displayNames,heading,searchFields:perfumeSearch.index(r,displayNames)};
     });
     byCode = new Map(catalog.map(r=>[r.code,r]));
+    notesByCode = notes;
+    perfumeFilters.init({catalog, notes,
+      baseRows:()=>matchingRows(perfumeSearch.request(query.value),true).map(x=>x.r),
+      onChange:render
+    });
     readFavorites();
     favoriteCount.textContent = favorites.size;
     favoriteFilter.disabled = false;
