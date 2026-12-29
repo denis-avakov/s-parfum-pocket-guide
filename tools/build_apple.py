@@ -115,7 +115,6 @@ def title(t):
 indexed = defaultdict(set)
 idrow = {}
 brands={key(b):b for b in ref['brands']}
-brand_titles = {}
 for ident,bi,n,year,g,links in ref['rows']:
     b=ref['brands'][bi]
     idrow[ident]=(b,n,g,links)
@@ -140,7 +139,6 @@ for ident,bi,n,year,g,links in ref['rows']:
     for part in {bk,key(b),bk.removesuffix('fragrances')}:
         if len(part)>2 and nk.startswith(part) and (len(nk)>len(part)+2 or nk[len(part):].isdigit()):
             indexed[bk,nk[len(part):]].add(ident)
-    if len(bk)>=4 and len(nk)>=4: brand_titles.setdefault(bk+nk,set()).add(ident)
 for _,label,_,_ in read('k'):
     h=label.partition(':')[0]
     brands[key(h)]=h
@@ -361,7 +359,7 @@ def add(b,n,code,desc,source,gender='',kind=''):
     entries.append((b,n,code,source,gender,kind))
 
 def merge(b,n,code,source,gender,kind):
-    if not gender and source!='map':
+    if not gender:
         base,_,_=family(b,n,kind)
         audiences=known_genders[base,kind]
         if len(audiences)==1: gender=next(iter(audiences))
@@ -436,13 +434,9 @@ for code,(label,desc) in typed.items():
 for code,label,desc,how in read('z'):
     b,n=split(label)
     addarchive(code,b,n,desc,how,'z')
-# Fully qualified brand and product names in the current product map.
-for slug,codes in by_slug.items():
-    if len(slug)<9 or '-' not in slug or badname.search(slug): continue
-    ids=brand_titles.get(key(slug))
-    if ids and len(ids)==1:
-        b,n,*_=idrow[next(iter(ids))]
-        for code in codes: add(b,n,code,'','map')
+# A sitemap slug alone cannot establish that the item is a perfume.
+# For example, "clean-skin" and "marvel-iron-man" also identify face
+# cleansers and socks. Never promote such a code to a confirmed SKU.
 for entry in entries: merge(*entry)
 print(len(products),Counter((p['source'],bool(p['ref'])) for p in products.values()))
 print(Counter(p['brand'] for p in products.values() if not p['ref']).most_common(26))
@@ -556,7 +550,6 @@ def sex(p):
     return 'u' if 'унисекс' in t or 'unisex' in t else '' if bool(f)==bool(m) else 'w' if f else 'm'
 
 items=[]
-from_path=[]
 aliases_by_slug=defaultdict(set)
 coverage=Counter()
 covered=set()
@@ -580,7 +573,6 @@ for p in products.values():
         if code in slugs: aliases_by_slug[slugs[code]].add(len(items))
     coverage['notes' if matches and matches[0][1]=='notes' else 'reference' if compatible else 'unresolved']+=1
     if matches or compatible: covered.update(ids)
-    if p['source']=='map': from_path.append(len(items))
     items.append(record)
 # A slug shared by multiple volumes is only a *suggestion*, never an ID match.
 candidates={}
@@ -606,7 +598,7 @@ if args.queue:
     tmp.write_text(json.dumps(paths,ensure_ascii=False,indent=2)+'\n')
     tmp.replace(args.queue)
 out=args.output or APP/'apple.json'
-payload=dict(sources=SOURCES,items=items,candidates=candidates,fromPath=from_path)
+payload=dict(sources=SOURCES,items=items,candidates=candidates,fromPath=[],excluded=sorted(excluded_codes))
 tmp=out.with_suffix(out.suffix+'.tmp')
 tmp.write_text(json.dumps(payload,ensure_ascii=False,separators=(',',':')))
 tmp.replace(out)

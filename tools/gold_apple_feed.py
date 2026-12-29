@@ -114,10 +114,15 @@ def load_browser(directory):
         if (kind is None and detailed and notes and record['attrs'].get('группа ароматов')
                 and record['type'].casefold().strip()==b.casefold()):
             kind = ''
+        if (not detailed and main in by_main and by_main[main].has_details
+                and record['type'].casefold().strip()==b.casefold()):
+            kind=by_main[main].kind
         reason = None
         if kind is None:
             reason = record['type'].lower()
-        elif gender is None or CHILD.search(n) or CHILD.search(b):
+        elif (gender is None or CHILD.search(n) or CHILD.search(b)
+              or re.sub(r'[^а-яa-z0-9]', '', b.lower()) in {
+                  'hellokitty','чебурашка','cityfunny','disney','disneyprincess','frozen','barbie'}):
             reason = 'children'
         if reason:
             if not detailed and main in by_main and by_main[main].has_details:

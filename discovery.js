@@ -4,7 +4,7 @@
 // index live in a worker so local SKU search never waits on them.
 const perfumeDiscovery = (() => {
   if (typeof document === 'undefined') {
-    importScripts('./readings.js?v=12', './search.js?v=12');
+    importScripts('./readings.js?v=13', './search.js?v=13');
     let index;
     self.onmessage = async ({data}) => {
       const {id, raw, limit, scope, gold} = data;
@@ -26,7 +26,7 @@ const perfumeDiscovery = (() => {
   let nextId = 0;
   const pending = new Map();
   function start() {
-    const instance = new Worker('./discovery.js?v=12');
+    const instance = new Worker('./discovery.js?v=13');
     instance.onmessage = ({data}) => {
       const request = pending.get(data.id);
       if (!request) return;
@@ -55,7 +55,7 @@ const perfumeDiscovery = (() => {
 
   async function loadIndex() {
     async function data(file) {
-      const response = await fetch('./'+file+'?v=12');
+      const response = await fetch('./'+file+'?v=13');
       if (!response.ok) throw new Error(file);
       return response.json();
     }
@@ -94,6 +94,7 @@ const perfumeDiscovery = (() => {
     const lookup = new Map(rows.map((r,i)=>[r[0],i]));
     const apple = new Map(), article = new Map();
     const firstShop = rows.length;
+    const excluded = new Set(shop.excluded);
     const fromPath = new Set(shop.fromPath);
     const brandIds = new Map(brands.map((b,i)=>[b,i]));
     const duplicates = new Set(), labelsSeen = new Set();
@@ -314,9 +315,13 @@ const perfumeDiscovery = (() => {
       const product = raw.match(/(?:^|[\s«"(<])(?:https?:\/\/)?(?:www\.)?goldapple\.ru\/(?:review\/product\/)?(\d{6,15})(?:-([^?\s/#]+))?(?=$|[\s/?#.,;!)»"])/i);
       const code = product?.[1] || raw.match(/^(?:арт(?:икул)?|код)?[\s.:№#]*(\d{6,15})$/i)?.[1];
       if (code) {
-        if (article.has(code)) return [format(article.get(code))];
+        if (article.has(code)) {
+          const result = format(article.get(code));
+          if (result.article) result.article = code;
+          return [result];
+        }
         if (Object.prototype.hasOwnProperty.call(shop.candidates,code)) return [{...format(firstShop+shop.candidates[code]),bySlug:true}];
-        if (!product?.[2]) return [];
+        if (!product?.[2] || excluded.has(code)) return [];
         return search(product[2].replace(/^(?:parfumernaa-voda|parfjumernaja-voda|tualetnaja-voda|duhi)-/,'').replace(/-\d+-ml$/,''),limit,'',gold).map(r=>({...r,bySlug:true}));
       }
       if (/https?:\/\/|goldapple\.ru\//i.test(raw)) return [];
