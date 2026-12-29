@@ -1,3 +1,2 @@
-.offline { margin: -5px 0 9px; color: var(--muted); font-size: 13px; }
-#offline-status { margin: 0; }
+.offline { margin-top: 4px; font-size: .8125rem; color: var(--muted); line-height: 1.35; }
 #offline-status:empty { display: none; }

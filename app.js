@@ -104,11 +104,10 @@ function recommendations(r) {
   }
   if (!internal.childElementCount && !external.childElementCount) return null;
   const section = element('section','related');
-  section.append(element('h3','','Похожие ароматы'));
-  if (internal.childElementCount) section.append(internal);
+  if (internal.childElementCount) section.append(element('h3','','Похожие ароматы'),internal);
   if (external.childElementCount) {
     const details = element('details','related-external');
-    details.append(element('summary','','Другие похожие'),external);
+    details.append(element('summary','',internal.childElementCount ? 'Другие похожие' : 'Похожие на Fragrantica'),external);
     section.append(details);
   }
   return section;
@@ -119,7 +118,7 @@ function profileCard(r,hits) {
   const accords = (p.accords || []).filter(a=>a.name && Number.isFinite(a.width) && a.width>=0 && a.width<=100);
   const panel = element('section','profile');
   const head = element('div','profile-head');
-  head.append(element('h3','',accords.length ? 'Основные аккорды оригинала' : 'Профиль оригинала'),link('Fragrantica',p.url,'source'));
+  head.append(element('h3','',accords.length ? 'Аккорды оригинала' : 'Профиль оригинала'),link('Fragrantica',p.url,'source'));
   panel.append(head);
   const limit = perfumeSearch.mainAccordCount;
   if (accords.length) panel.append(accordList(accords.slice(0,limit),hits));
@@ -248,7 +247,21 @@ function card(r,hits) {
   const name = element('h2','name');
   const source = r.source ? link('',r.source) : document.createDocumentFragment();
   if (r.profile && r.match) {
-    perfumeSearch.paint(source,r.heading,hits);
+    const split = r.heading.indexOf(' — ');
+    if (split>0) {
+      // Match ranges refer to the full title. Keep their offsets when
+      // showing the house and perfume on separate lines.
+      const part = (node,start,end) => {
+        const text = r.heading.slice(start,end);
+        const ranges = hits?.get(r.heading)?.filter(([a,b])=>b>start && a<end)
+          .map(([a,b])=>[Math.max(a,start)-start,Math.min(b,end)-start]);
+        perfumeSearch.paint(node,text,ranges && new Map([[text,ranges]]));
+      };
+      const house = element('span','house');
+      part(house,0,split);
+      source.append(house);
+      part(source,split+3,r.heading.length);
+    } else perfumeSearch.paint(source,r.heading,hits);
     name.append(source);
   } else {
     perfumeSearch.paint(name,r.heading,hits);
@@ -305,10 +318,12 @@ function matchingRows(term,skipFilters=false) {
 function describeResults(term,count) {
   const total = onlyFavorites ? favorites.size : catalog.length;
   const label = term.scopeLabel || (term.value ? 'Найдено' : onlyFavorites ? 'В избранном' : 'Все ароматы');
-  counter.textContent = label + ' · ' + (term.value ? count + ' из ' + total : total);
+  const filtered = perfumeFilters.active();
+  counter.textContent = (filtered && !term.value ? 'Найдено' : label) + ' · ' + (term.value || filtered ? count + ' из ' + total : total);
   empty.hidden = count!==0;
   if (onlyFavorites && !total) empty.textContent = 'Здесь появятся ароматы, которые вы отметите сердечком. Нажмите «Избранное», чтобы вернуться ко всем ароматам.';
   else if (onlyFavorites) empty.textContent = 'В избранном совпадений нет. Нажмите «Избранное», чтобы искать во всём каталоге.';
+  else if (filtered) empty.textContent = 'Совпадений нет. Измените фильтры или сбросьте их.';
   else empty.textContent = 'Совпадений нет. Попробуйте часть артикула или одно слово.';
 }
 const catalogMode = document.querySelector('#catalog-mode');
@@ -396,9 +411,9 @@ function showOriginals(items, term, limit, selectedId) {
     suggestions.append(manualSelection());
     return;
   }
-  if (selected.bySlug) discoveryStatus.textContent = 'Возможное совпадение по ссылке. Проверьте бренд и версию.';
+  if (selected.bySlug) discoveryStatus.textContent = 'Возможное совпадение. Проверьте бренд и версию.';
   else if (selected.corrected) discoveryStatus.textContent = 'Похожее написание. Проверьте название и версию.';
-  else discoveryStatus.textContent = mode==='auto' ? 'В каталоге совпадений нет. Подбор по оригиналу' : 'Оригинал';
+  else discoveryStatus.textContent = mode==='auto' && !isShopProduct(query.value) ? 'В каталоге совпадений нет. Подбор по оригиналу' : 'Оригинал';
   const mainChoice = choice(selected,true);
   originals.append(mainChoice);
   showSuggestions(selected);
@@ -500,6 +515,7 @@ function render() {
   catalogMode.setAttribute('aria-pressed',String(!showingOriginals));
   discover.hidden = !showingOriginals;
   counter.parentElement.hidden = showingOriginals;
+  document.getElementById('filters-open').hidden = showingOriginals;
   query.placeholder = showingOriginals ? (goldOnly.checked ? 'Название, артикул или ссылка' : 'Бренд или название оригинала') : catalogPlaceholder;
   clear.hidden = !query.value;
   if (showingOriginals) {
@@ -523,8 +539,8 @@ clear.addEventListener('click', () => { query.value=''; render(); query.focus();
 async function load() {
   try {
     const [response,notes] = await Promise.all([
-      fetch('./catalog.json?v=13'),
-      fetch('./notes.json?v=13').then(r=>r.ok ? r.json() : {}).catch(()=>({}))
+      fetch('./catalog.json?v=14'),
+      fetch('./notes.json?v=14').then(r=>r.ok ? r.json() : {}).catch(()=>({}))
     ]);
     if (!response.ok) throw Error('catalog');
     const rows = await response.json();

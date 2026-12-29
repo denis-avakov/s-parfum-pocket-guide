@@ -138,9 +138,11 @@ const perfumeFilters = (() => {
       toggle(draft.notes,key);
       input.value = '';
       update();
-      scroll.scrollTop = 0;
       const replacement = [...chosen.children].find(node=>node.dataset.note===title);
-      if (replacement) replacement.focus();
+      if (replacement) {
+        replacement.focus({preventScroll:true});
+        replacement.scrollIntoView({block:'nearest'});
+      }
       else if (!document.documentElement.hasAttribute('data-pointer-input')) input.focus();
     });
     item.className = 'note-option';

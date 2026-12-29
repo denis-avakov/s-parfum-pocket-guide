@@ -19,7 +19,7 @@
   function display(count) {
     if (!Number.isSafeInteger(count) || count < 1) { unavailable(); return; }
     const label = {one:'аромат сохранён', few:'аромата сохранены', many:'ароматов сохранено'}[words.select(count)];
-    status.textContent = count + ' ' + label + ' для работы без сети.';
+    status.textContent = count + ' ' + label + ' офлайн';
   }
   async function register() {
     status.textContent = 'Проверяем сохранение каталога…';
