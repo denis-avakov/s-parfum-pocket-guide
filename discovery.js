@@ -4,7 +4,7 @@
 // index live in a worker so local SKU search never waits on them.
 const perfumeDiscovery = (() => {
   if (typeof document === 'undefined') {
-    importScripts('./readings.js?v=9', './search.js?v=9');
+    importScripts('./readings.js?v=10', './search.js?v=10');
     let index;
     self.onmessage = async ({data}) => {
       const {id, raw, limit, scope, gold} = data;
@@ -26,7 +26,7 @@ const perfumeDiscovery = (() => {
   let nextId = 0;
   const pending = new Map();
   function start() {
-    const instance = new Worker('./discovery.js?v=9');
+    const instance = new Worker('./discovery.js?v=10');
     instance.onmessage = ({data}) => {
       const request = pending.get(data.id);
       if (!request) return;
@@ -55,7 +55,7 @@ const perfumeDiscovery = (() => {
 
   async function loadIndex() {
     async function data(file) {
-      const response = await fetch('./'+file+'?v=9');
+      const response = await fetch('./'+file+'?v=10');
       if (!response.ok) throw new Error(file);
       return response.json();
     }
@@ -79,7 +79,7 @@ const perfumeDiscovery = (() => {
       const [ref,brand,name,gender,codes,matches,notes] = record;
       if (!brandIds.has(brand)) brandIds.set(brand,brands.push(brand)-1);
       const id = ref || 'gold-'+i;
-      apple.set(id,{matches,notes,bySlug:fromPath.has(i)});
+      apple.set(id,{matches,notes,gender,bySlug:fromPath.has(i)});
       for (const code of codes) article.set(code,rows.length);
       const origin = rows[lookup.get(ref)];
       rows.push([id,brandIds.get(brand),name,origin?.[3],gender,origin?.[5] || []]);
@@ -224,8 +224,11 @@ const perfumeDiscovery = (() => {
       const [id,house,name,year,gender,indices] = rows[index];
       const matches = choices ? indices.map(i=>choices[i]) : indices;
       const info = apple.get(id);
-      return {id,brand:brands[house],name,year,gender,apple:Boolean(info),bySlug:info?.bySlug,
-        matches: matches.length ? matches : info?.matches || [],notes:info?.notes || []};
+      const audience = info?.gender || gender;
+      const ranked = info?.matches.length ? info.matches : matches;
+      return {id,brand:brands[house],name,year,gender:audience,apple:Boolean(info),bySlug:info?.bySlug,
+        matches:ranked.filter(([code])=>audience==='u' || code.endsWith('u') || code.endsWith(audience)),
+        notes:info?.notes || []};
     }
     return function search(raw,limit,scope,gold) {
       const product = raw.match(/(?:^|\b)(?:https?:\/\/)?(?:www\.)?goldapple\.ru\/(?:review\/product\/)?(\d{6,15})(?:-([^?\s/#]+))?/i);

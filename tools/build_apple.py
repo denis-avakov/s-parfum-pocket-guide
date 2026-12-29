@@ -133,7 +133,7 @@ def add(b,n,code,desc,source,gender=''):
     if code: seen_codes.add(code)
     gender=gender or extra_gender.get(code,'')
     fid=identify(b,n)
-    if fid and gender and gender!='u' and idrow[fid][2]!=gender: fid=None
+    if fid and gender and gender!='u' and idrow[fid][2] not in (gender,'u'): fid=None
     k=('ref',fid) if fid else (brand(b),key(n))
     if k not in products: products[k]=dict(brand=b,name=n,ids=[],ref=fid,desc='',source=source,gender=gender)
     p=products[k]
@@ -251,11 +251,21 @@ for p in products.values():
     fid=p['ref']
     ids=p['ids']
     gender=idrow[fid][2] if fid else sex(p)
-    matches,shared=([],[]) if fid and idrow[fid][3] else related(p,gender)
+    if fid and gender=='u' and p['gender'] in ('m','w'): gender=p['gender']
+    original=[ref['choices'][j] for j in idrow[fid][3]] if fid else []
+    compatible=[m for m in original if gender=='u' or m[0][-1] in (gender,'u')]
+    if not compatible or (fid and gender!=idrow[fid][2] and compatible[0][1]=='profile'):
+        matches,shared=related(p,gender)
+    else:
+        matches,shared=[],[]
+    if not matches and compatible!=original: matches=compatible
+    if fid and gender!=idrow[fid][2] and (matches or compatible):
+        matches=sorted(matches or compatible,key=lambda m:(m[1] in ('profile','notes'),m[0][-1]!=gender))
+        if matches==original: matches=[]
     record=[fid or 0,p['brand'],p['name'],gender,ids,matches,shared]
     for code in ids:
         if code in slugs: aliases_by_slug[slugs[code]].add(len(items))
-    coverage['reference' if fid and idrow[fid][3] else 'notes' if matches else 'unresolved']+=1
+    coverage['notes' if matches and matches[0][1]=='notes' else 'reference' if compatible else 'unresolved']+=1
     if p['source']=='map': from_path.append(len(items))
     items.append(record)
 # A slug shared by multiple volumes is only a *suggestion*, never an ID match.
